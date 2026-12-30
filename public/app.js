@@ -43,6 +43,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     upToDateMinYear: CURRENT_YEAR - 4,
     hideOutdated: false,
     hideLowQuality: false,
+    hasSearched: false, // sebelum pencarian pertama, Dashboard menampilkan pilihan bidang dan jurnal
     results: [],
     filtered: [],
     compared: [], // artikel yang dibandingkan, terpisah dari Tersimpan
@@ -97,6 +98,8 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     noteBar: el('noteBar'),
     noteText: el('noteText'),
     viewDashboard: el('viewDashboard'),
+    kpiGrid: el('kpiGrid'),
+    analyticsGrid: el('analyticsGrid'),
     resultsSection: el('resultsSection'),
     viewFields: el('viewFields'),
     viewJournals: el('viewJournals'),
@@ -531,10 +534,30 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     refs.navItems.forEach((btn) => btn.classList.toggle('active', btn.dataset.nav === nav));
     refs.pageTitle.textContent = VIEW_TITLES[nav] || 'Dashboard';
 
+    showSections();
+  }
+
+  function showSections() {
+    const { nav, hasSearched } = state;
+    const isStart = nav === 'dashboard' && !hasSearched;
     refs.viewDashboard.hidden = nav !== 'dashboard';
-    refs.resultsSection.hidden = !(nav === 'dashboard' || nav === 'results');
-    refs.viewFields.hidden = nav !== 'fields';
-    refs.viewJournals.hidden = nav !== 'journals';
+    refs.kpiGrid.hidden = !hasSearched;
+    refs.analyticsGrid.hidden = !hasSearched;
+    refs.resultsSection.hidden = !(nav === 'results' || (nav === 'dashboard' && hasSearched));
+    refs.viewFields.hidden = !(nav === 'fields' || isStart);
+    refs.viewJournals.hidden = !(nav === 'journals' || isStart);
+  }
+
+  /** Kembali ke keadaan sebelum ada pencarian. */
+  function clearSearch() {
+    state.eventSource?.close();
+    state.eventSource = null;
+    setLoading(false);
+    for (const bar of [refs.errorBar, refs.noteBar, refs.translationBar]) bar.hidden = true;
+    Object.assign(state, { hasSearched: false, results: [], currentKeyword: '', translation: null, totalAvailable: null });
+    refs.quickFilterInput.value = '';
+    refs.resultsHeading.textContent = 'Hasil Artikel Jurnal';
+    applyClientFiltersAndRender();
   }
 
   refs.navItems.forEach((btn) => btn.addEventListener('click', () => setNav(btn.dataset.nav)));
@@ -1021,7 +1044,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     renderTopJournals();
   }
 
-  function startSearch({ isShowcase = false } = {}) {
+  function startSearch() {
     if (state.eventSource) {
       state.eventSource.close();
       state.eventSource = null;
@@ -1035,7 +1058,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     const keyword = refs.keywordInput.value.trim();
     const yearFrom = refs.yearFromInput.value.trim();
     const yearTo = refs.yearToInput.value.trim();
-    const limit = isShowcase ? '12' : refs.limitSelect.value;
+    const limit = refs.limitSelect.value;
     const { minCitations, minQuality, sinta } = search;
     const sort = refs.sortSelect.value;
 
@@ -1080,12 +1103,13 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     if (yearFrom) params.set('yearFrom', yearFrom);
     if (yearTo) params.set('yearTo', yearTo);
     if (Number(minQuality) > 0) params.set('minQuality', minQuality);
-    if (sinta.length && !isShowcase) params.set('sinta', sinta.join(','));
-    if (refs.bilingualCheck.checked && !isShowcase) params.set('bilingual', 'true');
+    if (sinta.length) params.set('sinta', sinta.join(','));
+    if (refs.bilingualCheck.checked) params.set('bilingual', 'true');
     if (refs.hasDoiCheck.checked) params.set('hasDoi', 'true');
     if (refs.hasAbstractCheck.checked) params.set('hasAbstract', 'true');
     if (refs.hasPdfCheck.checked) params.set('hasPdf', 'true');
 
+    state.hasSearched = true;
     state.results = [];
     state.filtered = [];
     state.currentKeyword = keyword;
@@ -1093,11 +1117,14 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     state.totalAvailable = null;
     state.withoutGaruda = false;
     refs.quickFilterInput.value = '';
-    refs.resultsHeading.textContent = isShowcase ? 'Artikel Pilihan Terverifikasi' : `Hasil: "${keyword || state.selectedJournals[0]?.name || 'Jurnal'}"`;
-    if (!isShowcase && keyword) {
+    refs.resultsHeading.textContent = `Hasil: "${keyword || state.selectedJournals[0]?.name || 'Jurnal'}"`;
+    refs.resultsSubtitle.textContent = 'Mencari…';
+    if (keyword) {
       refs.heroHeadline.textContent = `Menampilkan artikel paling relevan untuk "${keyword}"`;
     }
     refs.cardsContainer.innerHTML = '<div class="loading-box">Mencari judul &amp; abstrak paling relevan…</div>';
+    renderAnalytics();
+    showSections();
     refs.progressFill.style.width = '12%';
     refs.progressStat.textContent = `0 / ${limit}`;
     setLoading(true);
@@ -1143,7 +1170,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       state.totalAvailable = summary.totalAvailable;
       state.withoutGaruda = Boolean(summary.garudaBlocked);
       setLoading(false);
-      if (!isShowcase) addHistory(search, summary.count);
+      addHistory(search, summary.count);
       if (summary.note) {
         refs.noteText.textContent = summary.note;
         refs.noteBar.hidden = false;
@@ -1151,7 +1178,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       applyClientFiltersAndRender();
       if (!state.results.length) {
         refs.cardsContainer.innerHTML = '<div class="loading-box">Tidak ditemukan artikel relevan untuk filter tersebut. Coba ubah kata kunci atau rentang tahun.</div>';
-      } else if (!isShowcase) {
+      } else {
         showToast(`${state.results.length} artikel relevan ditemukan.`);
       }
     });
@@ -1224,6 +1251,11 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     }
 
     state.filtered = list;
+    if (!state.hasSearched) {
+      refs.resultsSubtitle.textContent = 'Belum ada pencarian';
+      refs.cardsContainer.innerHTML = '<div class="loading-box">Ketik kata kunci di kotak pencarian di atas, atau pilih bidang ilmu di Dashboard.</div>';
+      return;
+    }
     const avail = state.totalAvailable && state.totalAvailable > state.results.length ? ` dari ${state.totalAvailable.toLocaleString('id-ID')} kandidat` : '';
     refs.resultsSubtitle.textContent = `${list.length} artikel ditampilkan${avail} · ${sourceSummary()}`;
 
@@ -2600,6 +2632,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     state.eventSource?.close();
     state.eventSource = null;
     setLoading(false);
+    applyClientFiltersAndRender();
   });
   refs.sortSelect.addEventListener('change', applyClientFiltersAndRender);
   refs.quickFilterInput.addEventListener('input', applyClientFiltersAndRender);
@@ -2691,8 +2724,10 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     renderSelectedJournals();
     renderActiveChips();
     refs.heroHeadline.textContent = 'Riset & Verifikasi Jurnal Spesifik Berbasis Keyword';
+    renderFields();
+    renderTopJournals();
+    clearSearch();
     setNav('dashboard');
-    loadShowcase();
   });
 
   document.addEventListener('click', (e) => {
@@ -2828,14 +2863,6 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   });
 
 
-  function loadShowcase() {
-    const typed = refs.keywordInput.value;
-    refs.keywordInput.value = 'artificial intelligence';
-    setYearRange(2022, CURRENT_YEAR);
-    startSearch({ isShowcase: true });
-    refs.keywordInput.value = typed;
-  }
-
   async function init() {
     const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
     setTheme(savedTheme);
@@ -2848,7 +2875,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     });
     checkSavedRetractions();
     setProvider(DEFAULT_PROVIDER);
-    syncYearSliderVisual();
+    setYearRange(2022, CURRENT_YEAR);
     refs.pageDate.textContent = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
     try {
@@ -2861,8 +2888,6 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       refs.errorText.textContent = 'Gagal memuat katalog jurnal.';
       refs.errorBar.hidden = false;
     }
-    // Pengguna bisa sudah mencari selagi katalog dimuat; hasilnya jangan ditimpa contoh.
-    if (!state.currentKeyword) loadShowcase();
   }
 
   init();

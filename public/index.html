@@ -190,7 +190,7 @@
         </section>
 
         <!-- 4 KPI Stat Cards -->
-        <section class="kpi-grid">
+        <section id="kpiGrid" class="kpi-grid" hidden>
           <div class="kpi-card">
             <div class="kpi-head">
               <span class="kpi-icon icon-cyan">
@@ -237,7 +237,7 @@
         </section>
 
         <!-- 2-Column Analytics Row -->
-        <section class="analytics-grid">
+        <section id="analyticsGrid" class="analytics-grid" hidden>
           <div class="panel-card chart-card">
             <div class="panel-head">
               <div>
@@ -271,12 +271,12 @@
         </section>
       </div>
 
-      <!-- WORKSPACE: RESULTS LIST (shown on Dashboard & Hasil Artikel views) -->
-      <section id="resultsSection" class="panel-card results-card">
+      <!-- WORKSPACE: RESULTS LIST (tampil di Hasil Artikel, dan di Dashboard setelah ada pencarian) -->
+      <section id="resultsSection" class="panel-card results-card" hidden>
         <div class="results-head">
           <div>
             <h2 class="panel-title" id="resultsHeading">Hasil Artikel Jurnal</h2>
-            <p class="panel-sub" id="resultsSubtitle">Menyiapkan data…</p>
+            <p class="panel-sub" id="resultsSubtitle">Belum ada pencarian</p>
           </div>
           <div class="results-head-tools">
             <select id="sortSelect" class="pill-select" aria-label="Urutkan artikel">
@@ -319,12 +319,12 @@
         <div id="activeChipsRow" class="active-chips-row" hidden></div>
 
         <div id="cardsContainer" class="article-list">
-          <div class="loading-box">Memuat artikel sorotan terverifikasi…</div>
+          <div class="loading-box">Ketik kata kunci di kotak pencarian di atas, atau pilih bidang ilmu di Dashboard.</div>
         </div>
       </section>
 
       <!-- VIEW: BIDANG ILMU -->
-      <section id="viewFields" class="panel-card" hidden>
+      <section id="viewFields" class="panel-card">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">Jelajahi Bidang Ilmu</h2>
@@ -335,7 +335,7 @@
       </section>
 
       <!-- VIEW: JURNAL TERATAS -->
-      <section id="viewJournals" class="panel-card" hidden>
+      <section id="viewJournals" class="panel-card">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">Jurnal Populer Terverifikasi</h2>
