@@ -1,0 +1,15 @@
+{
+  "name": "jurnallens",
+  "version": "1.0.0",
+  "description": "Pencarian, verifikasi kualitas, dan kutipan artikel jurnal ilmiah berdasarkan keyword (OpenAlex, Crossref, DOAJ, OJS).",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "express": "^4.21.2"
+  }
+}
