@@ -147,7 +147,7 @@ Vercel tidak punya disk tetap, jadi akun, token, dan rangkuman AI perlu basis da
 
 1. Pasang [Turso dari Vercel Marketplace](https://vercel.com/marketplace/tursocloud) dan hubungkan ke proyeknya. `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN` terisi otomatis.
 2. Tambahkan variabel lain yang dipakai (tabel di atas) di Settings → Environment Variables. Berkas `.env` di komputer tidak ikut terkirim ke Vercel.
-3. Untuk masuk dengan Google, daftarkan juga `https://alamat-vercel-anda/api/account/google/callback` di Google.
+3. Untuk masuk dengan Google, daftarkan juga `https://alamat-vercel-anda/api/account/google/callback` di Google. Pakai alamat utama situsnya, bukan alamat tiap deploy.
 4. Deploy ulang.
 
 Untuk menjalankan `npm run tokens` atau `npm run reset-password` terhadap basis data itu, isi kedua variabel Turso di `.env` komputer Anda. Server lokal lalu ikut memakai basis data yang sama. Data artikel yang ditarik diperbarui setiap kali deploy.

@@ -2388,6 +2388,10 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     const result = new URLSearchParams(location.search).get('login');
     if (!result) return;
     history.replaceState(null, '', location.pathname);
+    if (result === 'continue') {
+      account.error = 'Ini alamat utama JurnalLens. Silakan lanjutkan masuk dari sini.';
+      return openAccountModal();
+    }
     if (result === 'exists') {
       account.error = 'Email Google itu sudah punya akun dengan kata sandi. Masuk dengan kata sandi dulu, lalu pilih "Hubungkan dengan Google" di menu akun.';
       return openAccountModal();
