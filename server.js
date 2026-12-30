@@ -7,18 +7,40 @@ import {
   scrapeCrossref,
   scrapeDoaj,
   scrapeOjsUrl,
+  OpenAlexLimitError,
 } from './lib/providers.js';
+import { fillFromCrossref, scrapeEric, scrapeGaruda, scrapeJstage, scrapePlos, scrapePubmed } from './lib/sources.js';
+import { scrapeCombined } from './lib/combined.js';
 import { TOP_JOURNALS, FIELDS_OF_STUDY, POPULAR_PRESETS } from './lib/catalog.js';
 import { verifySingleJournal, batchVerifyJournals } from './lib/verification.js';
+import { findCover, readCover } from './lib/covers.js';
+import { findPdf } from './lib/preview.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const SCRAPERS = {
+  verified: (criteria) => scrapeCombined(criteria, { verifiedOnly: true }),
+  all: (criteria) => scrapeCombined(criteria, { verifiedOnly: false }),
+  openalex: scrapeOpenAlex,
+  doaj: scrapeDoaj,
+  pubmed: scrapePubmed,
+  garuda: scrapeGaruda,
+  eric: scrapeEric,
+  plos: scrapePlos,
+  jstage: scrapeJstage,
+  crossref: scrapeCrossref,
+  ojs: scrapeOjsUrl,
+};
+
+const DETAILS_TIMEOUT_MS = 12_000;
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3456;
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/vendor/pdfjs', express.static(path.join(__dirname, 'node_modules', 'pdfjs-dist')));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
@@ -85,6 +107,45 @@ app.get('/api/journals', async (req, res) => {
 });
 
 /**
+ * Resolve real journal/book cover images; streams one NDJSON line per item as soon as it is known.
+ */
+app.post('/api/covers', async (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 200) : [];
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.flushHeaders();
+  await Promise.all(
+    items.map(async (item) => {
+      const found = await findCover(item).catch(() => null);
+      if (found && !res.destroyed) res.write(`${JSON.stringify(found)}\n`);
+    })
+  );
+  res.end();
+});
+
+app.get('/api/cover/:id', async (req, res) => {
+  const cover = await readCover(req.params.id);
+  if (!cover) return res.status(404).end();
+  res.setHeader('Content-Type', cover.type);
+  res.setHeader('Cache-Control', 'public, max-age=604800');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // SVG dari situs luar tidak boleh menjalankan skrip bila dibuka langsung.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+  res.send(cover.body);
+});
+
+/** PDF artikel untuk modal preview; hanya berkas yang isinya benar-benar PDF yang diteruskan. */
+app.get('/api/preview', async (req, res) => {
+  const pdf = await findPdf(req.query);
+  if (!pdf) return res.status(404).json({ error: 'PDF artikel ini tidak bisa diambil.' });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Pdf-Host', new URL(pdf.url).hostname);
+  res.send(pdf.body);
+});
+
+/**
  * SSE endpoint for live journal scraping progress and incremental results.
  */
 app.get('/api/scrape', async (req, res) => {
@@ -103,7 +164,7 @@ app.get('/api/scrape', async (req, res) => {
     if (!res.writableEnded) controller.abort();
   });
 
-  const provider = String(req.query.provider || 'openalex').toLowerCase();
+  const provider = String(req.query.provider || 'verified').toLowerCase();
   const sourceIds = String(req.query.sourceIds || req.query.sourceId || '').trim();
   const issns = String(req.query.issns || req.query.issn || '').trim();
   const journalName = String(req.query.journal || '').trim();
@@ -141,87 +202,61 @@ app.get('/api/scrape', async (req, res) => {
   }
 
   const startedAt = Date.now();
+  let sentCount = 0;
   const callbacks = {
     signal: controller.signal,
     onProgress: (info) => sendEvent('progress', info),
-    onBatch: (items) => sendEvent('batch', { items }),
+    onBatch: (items) => {
+      sentCount += items.length;
+      sendEvent('batch', { items });
+    },
+    onUpdate: (items) => sendEvent('update', { items }),
+  };
+
+  const criteria = {
+    url: customUrl,
+    sourceIds,
+    issns,
+    journalName,
+    conceptId,
+    conceptName,
+    keyword,
+    yearFrom,
+    yearTo,
+    openAccessOnly,
+    minCitations,
+    minQuality,
+    hideOutdated,
+    upToDateMinYear,
+    hasDoi,
+    hasAbstract,
+    hasPdf,
+    sort,
+    limit,
+    ...callbacks,
   };
 
   try {
+    const scrape = SCRAPERS[provider];
+    if (!scrape) throw new Error(`Sumber data "${provider}" tidak dikenal.`);
     let outcome;
-    if (provider === 'openalex') {
-      outcome = await scrapeOpenAlex({
-        sourceIds,
-        issns,
-        journalName,
-        conceptId,
-        conceptName,
-        keyword,
-        yearFrom,
-        yearTo,
-        openAccessOnly,
-        minCitations,
-        minQuality,
-        hideOutdated,
-        upToDateMinYear,
-        hasDoi,
-        hasAbstract,
-        hasPdf,
-        sort,
-        limit,
-        ...callbacks,
-      });
-    } else if (provider === 'crossref') {
-      outcome = await scrapeCrossref({
-        issns,
-        journalName,
-        keyword,
-        yearFrom,
-        yearTo,
-        minCitations,
-        minQuality,
-        hideOutdated,
-        upToDateMinYear,
-        hasDoi,
-        hasAbstract,
-        hasPdf,
-        sort,
-        limit,
-        ...callbacks,
-      });
-    } else if (provider === 'doaj') {
-      outcome = await scrapeDoaj({
-        issns,
-        journalName,
-        keyword,
-        yearFrom,
-        yearTo,
-        minQuality,
-        hideOutdated,
-        upToDateMinYear,
-        hasDoi,
-        hasAbstract,
-        hasPdf,
-        limit,
-        ...callbacks,
-      });
-    } else if (provider === 'ojs') {
-      outcome = await scrapeOjsUrl({
-        url: customUrl,
-        keyword,
-        yearFrom,
-        yearTo,
-        minQuality,
-        hideOutdated,
-        upToDateMinYear,
-        hasDoi,
-        hasAbstract,
-        hasPdf,
-        limit,
-        ...callbacks,
-      });
-    } else {
-      throw new Error(`Sumber data "${provider}" tidak dikenal.`);
+    try {
+      outcome = await scrape(criteria);
+    } catch (err) {
+      if (!(err instanceof OpenAlexLimitError) || sentCount > 0 || !(keyword || issns || journalName)) throw err;
+      // DOAJ hanya berisi jurnal Open Access, jadi filter Open Access tetap terpenuhi.
+      const [name, fallback] = openAccessOnly ? ['DOAJ', scrapeDoaj] : ['Crossref', scrapeCrossref];
+      sendEvent('progress', { stage: 'fetch', message: `OpenAlex sedang tidak tersedia, mencari lewat ${name}…`, current: 0, total: limit });
+      outcome = await fallback(criteria);
+      outcome.note = `${err.message} Hasil ini diambil dari ${name}.`;
+    }
+
+    // Artikel sudah tampil; sitasi dan nomor terbitan yang kosong menyusul.
+    if (outcome.items.some((a) => a.doi && a.citations === null)) {
+      sendEvent('progress', { stage: 'details', message: 'Melengkapi sitasi dan nomor terbitan…', current: outcome.items.length, total: outcome.items.length });
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(DETAILS_TIMEOUT_MS)]);
+      const items = await fillFromCrossref(outcome.items, signal).catch(() => []);
+      if (items.length) callbacks.onUpdate(items);
     }
 
     sendEvent('done', {

@@ -19,10 +19,26 @@
 
   const PALETTE = ['#0e7490', '#2563eb', '#0f8fa8', '#1d4ed8', '#0d9488', '#1e78c8', '#155e75', '#1e3a5f'];
 
+  const PROVIDERS = [
+    { id: 'verified', label: 'Terverifikasi', hint: 'DOAJ, PubMed, Garuda, OpenAlex, ERIC, PLOS, dan J-STAGE sekaligus. Hanya jurnal dari indeks terkurasi atau dengan skor 60 ke atas.' },
+    { id: 'all', label: 'Semua', hint: 'Semua sumber termasuk Crossref, tanpa menyaring mutu jurnal.' },
+    { id: 'openalex', label: 'OpenAlex', hint: 'Indeks terbesar, lintas bidang.' },
+    { id: 'doaj', label: 'DOAJ', hint: 'Jurnal Open Access yang lolos seleksi DOAJ.' },
+    { id: 'pubmed', label: 'PubMed', hint: 'Kedokteran dan kesehatan. Label MEDLINE berarti jurnalnya lolos seleksi. Pakai kata kunci bahasa Inggris.' },
+    { id: 'garuda', label: 'Garuda', hint: 'Jurnal Indonesia yang terdaftar di Kemdiktisaintek. Mutunya beragam, jadi perhatikan skornya.' },
+    { id: 'eric', label: 'ERIC', hint: 'Pendidikan, hanya artikel yang sudah peer review. Pakai kata kunci bahasa Inggris.' },
+    { id: 'plos', label: 'PLOS', hint: 'Jurnal PLOS, semuanya Open Access. Pakai kata kunci bahasa Inggris.' },
+    { id: 'jstage', label: 'J-STAGE', hint: 'Jurnal ilmiah Jepang, dicari dari judul. Powered by J-STAGE.' },
+    { id: 'crossref', label: 'Crossref', hint: 'Semua penerbit yang punya DOI, tanpa seleksi mutu.' },
+    { id: 'ojs', label: 'URL OJS', hint: 'Ambil langsung dari situs jurnal OJS.' },
+  ];
+  const DEFAULT_PROVIDER = 'verified';
+  const PROVIDER_LABELS = Object.fromEntries(PROVIDERS.map((p) => [p.id, p.label]));
+
   const state = {
     catalog: { topJournals: [], fieldsOfStudy: [], popularPresets: [] },
     nav: 'dashboard',
-    provider: 'openalex',
+    provider: DEFAULT_PROVIDER,
     selectedJournals: [],
     activeField: null,
     tierFilter: null,
@@ -43,7 +59,12 @@
 
   const el = (id) => document.getElementById(id);
 
+  el('sourcePills').innerHTML = PROVIDERS.map((p) => `<button type="button" class="source-pill" data-provider="${p.id}" title="${escapeHtml(p.hint)}">${p.label}</button>`).join('');
+  el('drawerProviderGrid').innerHTML = PROVIDERS.map((p) => `<label class="f-pill-radio"><input type="radio" name="drawerProvider" value="${p.id}" /><span>${p.label}</span></label>`).join('');
+
   const refs = {
+    sourcePillsRow: el('sourcePills'),
+    providerHint: el('providerHint'),
     sidebar: el('sidebar'),
     mobileMenuBtn: el('mobileMenuBtn'),
     navItems: document.querySelectorAll('.nav-item'),
@@ -58,8 +79,6 @@
     openFilterBtn: el('openFilterBtn'),
     openFilterDrawerBtn2: el('openFilterDrawerBtn2'),
     sidebarSettingsBtn: el('sidebarSettingsBtn'),
-    promoFilterBtn: el('promoFilterBtn'),
-    promoCompareBtn: el('promoCompareBtn'),
     heroFilterBtn: el('heroFilterBtn'),
     resetAllBtn: el('resetAllBtn'),
     openCompareBtn: el('openCompareBtn'),
@@ -137,6 +156,7 @@
     detailDrawer: el('detailDrawer'),
     closeDetailBtn: el('closeDetailBtn'),
     drawerBadges: el('drawerBadges'),
+    drawerJournal: el('drawerJournal'),
     drawerTitle: el('drawerTitle'),
     drawerAuthors: el('drawerAuthors'),
     drawerMeta: el('drawerMeta'),
@@ -151,6 +171,20 @@
     citationBox: el('citationBox'),
     copyCiteBtn: el('copyCiteBtn'),
     downloadCiteBtnDrawer: el('downloadCiteBtnDrawer'),
+    previewModal: el('previewModal'),
+    previewTitle: el('previewTitle'),
+    previewSub: el('previewSub'),
+    previewToolbar: el('previewToolbar'),
+    previewPage: el('previewPage'),
+    previewZoom: el('previewZoom'),
+    zoomOutBtn: el('zoomOutBtn'),
+    zoomInBtn: el('zoomInBtn'),
+    previewDownload: el('previewDownload'),
+    previewBody: el('previewBody'),
+    previewCiteBtn: el('previewCiteBtn'),
+    previewDetailBtn: el('previewDetailBtn'),
+    previewOpenLink: el('previewOpenLink'),
+    closePreviewBtn: el('closePreviewBtn'),
     citeModal: el('citeModal'),
     closeCiteBtn: el('closeCiteBtn'),
     citeArticle: el('citeArticle'),
@@ -213,7 +247,7 @@
   function qualityBadge(v, clickable = true) {
     if (!v) return '';
     const tier = v.tier || 'unknown';
-    const label = v.label || 'Belum Terindeks';
+    const label = v.label || 'Belum Ada Skor';
     const score = typeof v.score === 'number' ? ` · ${v.score}` : '';
     return `<span class="q-badge q-${escapeHtml(tier)}" ${clickable ? `data-verify-q="${escapeHtml(v.issn || v.name || '')}"` : ''}>${qualityIcon(tier)} ${escapeHtml(label)}${score}</span>`;
   }
@@ -234,7 +268,7 @@
     return words.length > 1 ? (words[0][0] + words[1][0]).toUpperCase() : (words[0] || 'J').slice(0, 2).toUpperCase();
   }
 
-  // --- Generated journal-cover thumbnails (deterministic SVG, no external image dependency) ---
+  // --- Sampul buatan (SVG): hanya dipakai bila tidak ada gambar asli yang ditemukan ---
   function hexToRgb(hex) {
     const h = String(hex || '#0e7490').replace('#', '');
     const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.padEnd(6, '0').slice(0, 6);
@@ -256,8 +290,8 @@
     return h;
   }
 
-  function journalCoverSvg(name, year, colorOverride) {
-    const base = colorOverride || journalColor(name);
+  function journalCoverSvg(name, year) {
+    const base = journalColor(name);
     const initials = journalInitials(name);
     const seed = hashString(name);
     const c1 = mixHex(base, '#ffffff', 0.22);
@@ -285,13 +319,96 @@
     </svg>`;
   }
 
-  function journalCoverUri(name, year, colorOverride) {
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(journalCoverSvg(name, year, colorOverride))}`;
+  function journalCoverUri(name, year) {
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(journalCoverSvg(name, year))}`;
   }
 
-  function thumbHtml(name, year, extraClass = '', colorOverride = '') {
-    const uri = journalCoverUri(name, year, colorOverride);
-    return `<img class="j-thumb${extraClass ? ` ${extraClass}` : ''}" src="${uri}" alt="Sampul ${escapeHtml(name || 'jurnal')}" width="60" height="75" loading="lazy" draggable="false" />`;
+  // --- Gambar asli jurnal/buku, dicari server lewat /api/covers ---
+  const covers = new Map(); // key -> { url, kind } | null (tidak ditemukan)
+  const coverQueue = new Map();
+  const coverPending = new Set();
+  let coverTimer = null;
+
+  function coverKey(a) {
+    const isBook = /97[89](?:-?\d){10}/.test(a.doi || '') || (!a.issn && /ebooks?\b/i.test(a.journal || ''));
+    if (isBook) return `b:${a.doi || a.landingUrl || a.id}`;
+    return `j:${a.issn || a.sourceId || a.journal || a.landingUrl || a.id}`;
+  }
+
+  function thumbInner(key, name, year) {
+    const cover = covers.get(key);
+    if (cover === undefined) return '<span class="j-thumb-loading"></span>';
+    const src = cover ? cover.url : journalCoverUri(name, year);
+    const label = !cover || cover.kind === 'cover' ? 'Sampul' : 'Logo';
+    return `<img src="${escapeHtml(src)}" alt="${label} ${escapeHtml(name || 'jurnal')}" draggable="false" />`;
+  }
+
+  function thumbKind(key) {
+    const cover = covers.get(key);
+    return cover ? cover.kind : cover === null ? 'cover' : 'loading';
+  }
+
+  function thumbHtml(a, extraClass = '') {
+    const key = coverKey(a);
+    if (!covers.has(key) && !coverPending.has(key)) {
+      coverQueue.set(key, {
+        key,
+        journal: a.journal || '',
+        issn: a.issn || '',
+        doi: a.doi || '',
+        sourceId: a.sourceId || a.verification?.id || '',
+        home: a.verification?.homepageUrl || '',
+        landing: a.landingUrl || '',
+        volume: a.volume || '',
+        issue: a.issue || '',
+      });
+      clearTimeout(coverTimer);
+      coverTimer = setTimeout(loadCovers, 80);
+    }
+    const name = a.journal || '';
+    return `<span class="j-thumb${extraClass ? ` ${extraClass}` : ''}" data-cover="${escapeHtml(key)}" data-kind="${thumbKind(key)}" data-name="${escapeHtml(name)}" data-year="${escapeHtml(a.year || '')}">${thumbInner(key, name, a.year)}</span>`;
+  }
+
+  function setCover(key, cover) {
+    covers.set(key, cover);
+    coverPending.delete(key);
+    document.querySelectorAll('.j-thumb[data-cover]').forEach((node) => {
+      if (node.dataset.cover !== key) return;
+      node.dataset.kind = thumbKind(key);
+      node.innerHTML = thumbInner(key, node.dataset.name, node.dataset.year);
+    });
+  }
+
+  async function loadCovers() {
+    const items = [...coverQueue.values()];
+    coverQueue.clear();
+    if (!items.length) return;
+    items.forEach((i) => coverPending.add(i.key));
+    try {
+      const res = await fetch('/api/covers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        lines.filter(Boolean).forEach((line) => {
+          const found = JSON.parse(line);
+          setCover(found.key, found.id ? { url: `/api/cover/${found.id}`, kind: found.kind } : null);
+        });
+      }
+    } catch {
+      /* koneksi putus: sisanya memakai sampul buatan di bawah */
+    }
+    items.forEach((i) => coverPending.has(i.key) && setCover(i.key, null));
   }
 
   function highlight(text, kw) {
@@ -325,7 +442,7 @@
   };
 
   function setNav(nav) {
-    refs.sidebar.classList.remove('open');
+    if (refs.sidebar.classList.contains('open')) closeOverlays();
     if (nav === 'verify') return openVerifyModal();
     if (nav === 'saved') return openSavedDrawer();
 
@@ -340,7 +457,19 @@
   }
 
   refs.navItems.forEach((btn) => btn.addEventListener('click', () => setNav(btn.dataset.nav)));
-  refs.mobileMenuBtn.addEventListener('click', () => refs.sidebar.classList.toggle('open'));
+
+  // Di layar sempit sidebar melayang di atas konten, jadi ditutup lewat backdrop seperti drawer lain.
+  function openSidebar() {
+    closeOverlays();
+    refs.sidebar.classList.add('open');
+    refs.mobileMenuBtn.setAttribute('aria-expanded', 'true');
+    refs.backdrop.hidden = false;
+  }
+
+  refs.mobileMenuBtn.addEventListener('click', openSidebar);
+  window.matchMedia('(min-width: 901px)').addEventListener('change', (e) => {
+    if (e.matches && refs.sidebar.classList.contains('open')) closeOverlays();
+  });
 
   // Storage
   function loadStorage() {
@@ -359,9 +488,13 @@
   // Provider sync
   function setProvider(provider) {
     state.provider = provider;
-    const labels = { openalex: 'OpenAlex', crossref: 'Crossref', doaj: 'DOAJ', ojs: 'URL OJS' };
-    refs.activeProviderLabel.textContent = labels[provider] || provider;
-    refs.sourcePills.forEach((p) => p.classList.toggle('active', p.dataset.provider === provider));
+    refs.activeProviderLabel.textContent = PROVIDER_LABELS[provider] || provider;
+    refs.providerHint.textContent = PROVIDERS.find((p) => p.id === provider)?.hint || '';
+    refs.sourcePills.forEach((p) => {
+      const active = p.dataset.provider === provider;
+      p.classList.toggle('active', active);
+      if (active) refs.sourcePillsRow.scrollLeft = p.offsetLeft - (refs.sourcePillsRow.clientWidth - p.offsetWidth) / 2;
+    });
     refs.drawerProviders.forEach((r) => (r.checked = r.value === provider));
     const isOjs = provider === 'ojs';
     refs.journalFilterGroup.hidden = isOjs;
@@ -521,7 +654,7 @@
     refs.popularPills.querySelectorAll('.hero-pill').forEach((btn) =>
       btn.addEventListener('click', () => {
         const p = state.catalog.popularPresets[Number(btn.dataset.p)];
-        setProvider(p.provider || 'openalex');
+        setProvider(p.provider || DEFAULT_PROVIDER);
         state.selectedJournals = (p.journals || []).map((j) => ({ ...j }));
         state.activeField = null;
         state.tierFilter = null;
@@ -566,7 +699,7 @@
         const v = j.verification;
         return `
           <button type="button" class="tj-card${sel ? ' selected' : ''}" data-jid="${escapeHtml(j.id)}">
-            <span class="j-avatar" style="background:${j.color}">${escapeHtml(j.initials)}</span>
+            ${thumbHtml({ journal: j.name, issn: j.issn, sourceId: j.id, verification: v })}
             <span class="tj-info">
               <strong>${escapeHtml(j.name)}</strong>
               <span class="mono">ISSN ${escapeHtml(j.issn)}</span>
@@ -578,7 +711,7 @@
     refs.topJournalsGrid.querySelectorAll('.tj-card').forEach((c) =>
       c.addEventListener('click', () => {
         const j = state.catalog.topJournals.find((x) => x.id === c.dataset.jid);
-        setProvider('openalex');
+        setProvider(DEFAULT_PROVIDER);
         const idx = state.selectedJournals.findIndex((s) => s.id === j.id);
         if (idx >= 0) state.selectedJournals.splice(idx, 1);
         else state.selectedJournals.push({ id: j.id, name: j.name, issn: j.issn, publisher: j.publisher });
@@ -821,6 +954,12 @@
       }
     });
 
+    es.addEventListener('update', (e) => {
+      const byId = new Map(JSON.parse(e.data).items.map((i) => [i.id, i]));
+      state.results = state.results.map((i) => byId.get(i.id) || i);
+      applyClientFiltersAndRender();
+    });
+
     es.addEventListener('done', (e) => {
       const summary = JSON.parse(e.data);
       es.close();
@@ -849,7 +988,23 @@
       setLoading(false);
       refs.errorText.textContent = msg;
       refs.errorBar.hidden = false;
+      if (!state.results.length) {
+        refs.cardsContainer.innerHTML = '<div class="loading-box">Pencarian gagal. Coba lagi, atau pilih sumber data lain di atas.</div>';
+      }
     });
+  }
+
+  // Artikel dari indeks terkurasi tidak dianggap rendah hanya karena skor jurnalnya belum ada.
+  const isLowQuality = (i) => (i.verification?.score ?? (i.isCurated ? 100 : 0)) < 40;
+
+  /** "Terverifikasi: DOAJ 12, PubMed 9" untuk pencarian gabungan, atau nama sumbernya saja. */
+  function sourceSummary() {
+    const isCombined = state.provider === 'verified' || state.provider === 'all';
+    if (!isCombined) return PROVIDER_LABELS[state.results[0]?.source || state.provider];
+    const counts = new Map();
+    for (const { source } of state.results) counts.set(source, (counts.get(source) || 0) + 1);
+    const parts = [...counts].sort((a, b) => b[1] - a[1]).map(([source, n]) => `${PROVIDER_LABELS[source] || source} ${n}`);
+    return `${PROVIDER_LABELS[state.provider]}${parts.length ? `: ${parts.join(', ')}` : ''}`;
   }
 
   function applyClientFiltersAndRender() {
@@ -857,7 +1012,7 @@
     const sortMode = refs.sortSelect.value;
 
     const outdatedCount = state.results.filter((i) => typeof i.year === 'number' && i.year < state.upToDateMinYear).length;
-    const lowCount = state.results.filter((i) => (i.verification?.score ?? 0) < 40).length;
+    const lowCount = state.results.filter(isLowQuality).length;
     refs.outdatedCountBadge.textContent = String(outdatedCount);
     refs.lowQualityCountBadge.textContent = String(lowCount);
     refs.toggleHideOutdatedBtn.classList.toggle('active', state.hideOutdated);
@@ -865,7 +1020,7 @@
 
     let list = state.results.filter((i) => {
       if (state.hideOutdated && typeof i.year === 'number' && i.year < state.upToDateMinYear) return false;
-      if (state.hideLowQuality && (i.verification?.score ?? 0) < 40) return false;
+      if (state.hideLowQuality && isLowQuality(i)) return false;
       if (state.tierFilter) {
         const tier = i.verification?.tier || 'unknown';
         if (state.tierFilter === 'low' ? !(tier === 'low' || tier === 'unknown') : tier !== state.tierFilter) return false;
@@ -891,7 +1046,7 @@
 
     state.filtered = list;
     const avail = state.totalAvailable && state.totalAvailable > state.results.length ? ` dari ${state.totalAvailable.toLocaleString('id-ID')} kandidat` : '';
-    refs.resultsSubtitle.textContent = `${list.length} artikel ditampilkan${avail} · ${state.provider.toUpperCase()}`;
+    refs.resultsSubtitle.textContent = `${list.length} artikel ditampilkan${avail} · ${sourceSummary()}`;
 
     renderAnalytics();
     renderCards();
@@ -915,13 +1070,16 @@
         const isFresh = typeof item.year === 'number' && item.year >= CURRENT_YEAR - 1;
         const isSaved = state.saved.some((s) => s.id === item.id);
         const isCompared = state.compareIds.includes(item.id);
-        const reasons = item.matchReasons?.length ? item.matchReasons : ['Metadata terindeks'];
+        const reasons = [
+          ...(item.indexes?.length ? [`Terindeks di ${item.indexes.join(', ')}`] : []),
+          ...(item.matchReasons?.length ? item.matchReasons : ['Metadata terindeks']),
+        ];
 
         return `
           <article class="article-card">
             <div class="ac-top">
               <div class="ac-left">
-                ${thumbHtml(item.journal, item.year)}
+                ${thumbHtml(item)}
                 <div class="ac-titles">
                   <div class="ac-title-line">
                     <h3 class="ac-title" data-open="${idx}">${highlight(item.title, kw)}</h3>
@@ -955,6 +1113,10 @@
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.6 5.4C6.2 6.6 4 9.7 4 13.4V19h6.6v-6.6H7.4c.1-2 1.3-3.4 3.3-4.1L9.6 5.4Zm10 0c-3.4 1.2-5.6 4.3-5.6 8V19H20v-6.6h-3.4c.1-2 1.3-3.4 3.3-4.1l-.3-2.9Z"/></svg>
                   Kutip
                 </button>
+                <button type="button" class="cite-btn" data-preview="${idx}" title="Baca artikel di sini">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  Preview
+                </button>
                 <button type="button" class="detail-btn" data-open="${idx}">Lihat detail →</button>
               </div>
             </div>
@@ -964,6 +1126,9 @@
 
     refs.cardsContainer.querySelectorAll('[data-open]').forEach((n) =>
       n.addEventListener('click', () => openDetail(items[Number(n.dataset.open)]))
+    );
+    refs.cardsContainer.querySelectorAll('[data-preview]').forEach((n) =>
+      n.addEventListener('click', () => openPreview(items[Number(n.dataset.preview)]))
     );
     refs.cardsContainer.querySelectorAll('[data-cite-open]').forEach((n) =>
       n.addEventListener('click', () => openCiteModal(items[Number(n.dataset.citeOpen)]))
@@ -1200,12 +1365,16 @@
 
   // Overlays
   function closeOverlays() {
+    refs.sidebar.classList.remove('open');
+    refs.mobileMenuBtn.setAttribute('aria-expanded', 'false');
     refs.filterDrawer.hidden = true;
     refs.detailDrawer.hidden = true;
     refs.savedDrawer.hidden = true;
     refs.compareModal.hidden = true;
     refs.verifyModal.hidden = true;
     refs.citeModal.hidden = true;
+    refs.previewModal.hidden = true;
+    stopPreview();
     refs.backdrop.hidden = true;
   }
 
@@ -1215,33 +1384,83 @@
     refs.filterDrawer.hidden = false;
   }
 
+  const MAX_AUTHORS_SHOWN = 6;
+
+  const formatNumber = (n) => (typeof n === 'number' ? n.toLocaleString('id-ID') : '—');
+
+  function miniStat(label, value) {
+    return `<div class="verify-mini-stat"><span>${label}</span><strong>${escapeHtml(value)}</strong></div>`;
+  }
+
+  function verifyListHtml(v) {
+    const row = (kind, icon, text) => `<li class="${kind}"><span aria-hidden="true">${icon}</span><span>${escapeHtml(text)}</span></li>`;
+    return `<ul class="verify-list">${(v.checks || []).map((c) => row('ok', '✓', c)).join('')}${(v.warnings || []).map((w) => row('warn', '!', w)).join('')}</ul>`;
+  }
+
+  function renderDrawerAuthors(authors, expanded = false) {
+    if (!authors.length) {
+      refs.drawerAuthors.textContent = 'Penulis tidak tersedia';
+      return;
+    }
+    const hidden = authors.length - MAX_AUTHORS_SHOWN;
+    if (expanded || hidden <= 1) {
+      refs.drawerAuthors.textContent = authors.join(', ');
+      return;
+    }
+    refs.drawerAuthors.textContent = `${authors.slice(0, MAX_AUTHORS_SHOWN).join(', ')}, `;
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'text-link';
+    more.textContent = `+${hidden} lainnya`;
+    more.addEventListener('click', () => renderDrawerAuthors(authors, true));
+    refs.drawerAuthors.append(more);
+  }
+
   function openDetail(a) {
     state.activeArticle = a;
     closeOverlays();
-    refs.drawerThumb.innerHTML = thumbHtml(a.journal, a.year);
+    refs.drawerThumb.innerHTML = thumbHtml(a);
     refs.drawerBadges.innerHTML = [
-      `<span class="meta-pill">${escapeHtml((a.source || '').toUpperCase())}</span>`,
-      a.year ? `<span class="meta-pill">${escapeHtml(a.year)}</span>` : '',
+      `<span class="meta-pill">${escapeHtml(PROVIDER_LABELS[a.source] || a.source || '')}</span>`,
       qualityBadge(a.verification, false),
     ].join('');
+    refs.drawerJournal.textContent = [a.journal, a.year].filter(Boolean).join(' · ');
     refs.drawerTitle.textContent = a.title;
-    refs.drawerAuthors.textContent = a.authors.length ? a.authors.join(', ') : 'Penulis tidak tersedia';
-    refs.drawerMeta.textContent = [a.journal, a.issn ? `ISSN ${a.issn}` : '', a.doi ? `DOI: ${a.doi}` : ''].filter(Boolean).join(' · ');
+    renderDrawerAuthors(a.authors);
 
     const doiHref = a.doi ? `https://doi.org/${encodeURIComponent(a.doi)}` : safeHref(a.url);
     const pdfHref = safeHref(a.pdfUrl);
-    refs.drawerActions.innerHTML = `${doiHref ? `<a class="btn-primary-grad" style="display:inline-flex;align-items:center" href="${doiHref}" target="_blank" rel="noopener">Buka DOI ↗</a>` : ''}${pdfHref ? `<a class="soft-cta-pill" style="display:inline-flex;align-items:center" href="${pdfHref}" target="_blank" rel="noopener">Unduh PDF ↗</a>` : ''}`;
+    refs.drawerActions.innerHTML = `<button type="button" class="btn-primary-grad">Preview artikel</button>${doiHref ? `<a class="soft-cta-pill" href="${doiHref}" target="_blank" rel="noopener">${a.doi ? 'Buka DOI' : 'Buka artikel'} ↗</a>` : ''}${pdfHref ? `<a class="soft-cta-pill" href="${pdfHref}" target="_blank" rel="noopener">Unduh PDF ↗</a>` : ''}`;
+
+    refs.drawerActions.querySelector('button').addEventListener('click', () => openPreview(a));
+
+    const [pageStart, pageEnd] = String(a.pages || '').split(/[-–]/);
+    const pages = pageEnd && pageEnd !== pageStart ? `${pageStart}–${pageEnd}` : pageStart;
+    const volume = [a.volume ? `Vol. ${a.volume}` : '', a.issue ? `No. ${a.issue}` : '', pages ? `hlm. ${pages}` : ''].filter(Boolean).join(', ');
+    refs.drawerMeta.innerHTML = [
+      ['DOI', a.doi],
+      ['ISSN', a.issn],
+      ['Indeks', (a.indexes || []).join(', ')],
+      ['Terbitan', volume],
+      ['Sitasi', typeof a.citations === 'number' ? formatNumber(a.citations) : ''],
+    ]
+      .filter(([, value]) => value)
+      .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`)
+      .join('');
 
     const v = a.verification;
     refs.drawerVerifyBox.innerHTML = v && v.tier !== 'unknown'
-      ? `<div class="section-row-between">${qualityBadge(v, false)}<strong class="mono">${v.score}/100</strong></div>
-         <div class="verify-mini-grid">
-           <div class="verify-mini-stat"><span>2yr Citedness</span><strong>${v.stats?.twoYrCitedness ?? '—'}</strong></div>
-           <div class="verify-mini-stat"><span>h-index</span><strong>${v.stats?.hIndex ?? '—'}</strong></div>
-           <div class="verify-mini-stat"><span>Terbit Terakhir</span><strong>${v.lastYear ?? '—'}</strong></div>
+      ? `<div class="verify-score">
+           <span>Skor kualitas</span><strong>${v.score}<small>/100</small></strong>
+           <div class="verify-score-bar q-bar-${escapeHtml(v.tier)}"><i style="width:${Number(v.score) || 0}%"></i></div>
          </div>
-         <ul class="verify-list">${(v.checks || []).map((c) => `<li class="ok">✓ ${escapeHtml(c)}</li>`).join('')}${(v.warnings || []).map((w) => `<li class="warn">⚠ ${escapeHtml(w)}</li>`).join('')}</ul>`
-      : '<span class="f-hint">Jurnal belum terindeks di OpenAlex.</span>';
+         <div class="verify-mini-grid">
+           ${miniStat('Sitasi 2 thn', formatNumber(v.stats?.twoYrCitedness))}
+           ${miniStat('h-index', formatNumber(v.stats?.hIndex))}
+           ${miniStat('Terbit terakhir', v.lastYear ?? '—')}
+         </div>
+         ${verifyListHtml(v)}`
+      : '<span class="f-hint">Skor belum tersedia karena jurnal ini tidak ditemukan di OpenAlex.</span>';
 
     refs.drawerReasons.innerHTML = (a.matchReasons || ['Cocok pencarian']).map((r) => `<span class="reason-item"><span class="reason-dot">✓</span><span>${escapeHtml(r)}</span></span>`).join('');
     refs.drawerAbstract.innerHTML = a.abstract ? highlight(a.abstract, state.currentKeyword) : '<em>Abstrak tidak tersedia.</em>';
@@ -1254,30 +1473,111 @@
     renderCiteBox();
     refs.backdrop.hidden = false;
     refs.detailDrawer.hidden = false;
+    refs.detailDrawer.querySelector('.drawer-body').scrollTop = 0;
   }
 
   function syncCiteTabs() {
     refs.citeTabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.cite === state.citeFormat));
   }
 
+  function setCitation(box, article) {
+    box.textContent = citationFor(article);
+    box.classList.toggle('is-code', ['bibtex', 'ris'].includes(state.citeFormat));
+  }
+
   function renderCiteBox() {
     if (!state.activeArticle) return;
-    refs.citationBox.textContent = citationFor(state.activeArticle);
+    setCitation(refs.citationBox, state.activeArticle);
   }
 
   function renderCiteModal() {
     if (!state.citeArticle) return;
-    refs.citeModalBox.textContent = citationFor(state.citeArticle);
+    setCitation(refs.citeModalBox, state.citeArticle);
   }
 
   function openCiteModal(a) {
     state.citeArticle = a;
     closeOverlays();
-    refs.citeArticle.innerHTML = `${thumbHtml(a.journal, a.year, 'j-thumb-sm')}<div class="cite-article-info"><strong>${escapeHtml(a.title)}</strong><span class="f-hint">${escapeHtml(a.journal || 'Jurnal')}${a.year ? ` · ${escapeHtml(a.year)}` : ''}${a.issn ? ` · ISSN ${escapeHtml(a.issn)}` : ''}</span></div>`;
+    refs.citeArticle.innerHTML = `${thumbHtml(a, 'j-thumb-sm')}<div class="cite-article-info"><strong>${escapeHtml(a.title)}</strong><span class="f-hint">${escapeHtml(a.journal || 'Jurnal')}${a.year ? ` · ${escapeHtml(a.year)}` : ''}${a.issn ? ` · ISSN ${escapeHtml(a.issn)}` : ''}</span></div>`;
     syncCiteTabs();
     renderCiteModal();
     refs.backdrop.hidden = false;
     refs.citeModal.hidden = false;
+  }
+
+  // --- Preview artikel ---
+  let preview = null; // { abort, viewer, blobUrl } milik preview yang sedang terbuka
+
+  function stopPreview() {
+    if (!preview) return;
+    preview.abort.abort();
+    preview.viewer?.destroy();
+    if (preview.blobUrl) URL.revokeObjectURL(preview.blobUrl);
+    preview = null;
+    refs.previewBody.replaceChildren();
+  }
+
+  /** Abstrak tampil selama PDF dicari, dan tetap menjadi isi preview bila PDF tidak tersedia. */
+  function renderPreviewSummary(a, status) {
+    refs.previewToolbar.hidden = true;
+    refs.previewBody.innerHTML = `
+      <div class="preview-summary">
+        ${status}
+        <h3>${escapeHtml(a.title)}</h3>
+        <p class="drawer-authors">${escapeHtml(a.authors?.length ? a.authors.join(', ') : 'Penulis tidak tersedia')}</p>
+        <h4>Abstrak</h4>
+        <p class="drawer-abstract">${a.abstract ? highlight(a.abstract, state.currentKeyword) : 'Abstrak tidak tersedia untuk artikel ini.'}</p>
+        ${a.keywords?.length ? `<div class="tags-wrap">${a.keywords.map((k) => `<span class="meta-pill">${escapeHtml(k)}</span>`).join('')}</div>` : ''}
+      </div>`;
+    refs.previewBody.scrollTop = 0;
+  }
+
+  async function openPreview(a) {
+    closeOverlays();
+    const session = { abort: new AbortController(), article: a, viewer: null, blobUrl: '' };
+    preview = session;
+    const { signal } = session.abort;
+
+    refs.previewTitle.textContent = a.title;
+    refs.previewSub.textContent = [a.journal, a.year].filter(Boolean).join(' · ');
+    const href = a.doi ? `https://doi.org/${encodeURIComponent(a.doi)}` : safeHref(a.url);
+    refs.previewOpenLink.hidden = !href;
+    if (href) refs.previewOpenLink.href = href;
+    renderPreviewSummary(a, '<div class="preview-status" role="status"><span class="chip-spinner"></span><span>Mengambil PDF artikel. Situs jurnal yang lambat bisa butuh sampai 40 detik.</span></div>');
+    refs.backdrop.hidden = false;
+    refs.previewModal.hidden = false;
+
+    try {
+      const query = new URLSearchParams({ id: a.id || '', doi: a.doi || '', pdf: a.pdfUrl || '', landing: a.landingUrl || '' });
+      const [res, { openPdf }] = await Promise.all([fetch(`/api/preview?${query}`, { signal }), import('/pdf-viewer.js')]);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const data = new Uint8Array(await blob.arrayBuffer());
+      if (signal.aborted) return;
+      const viewer = await openPdf(data, refs.previewBody, {
+        signal,
+        onPage: (page, total) => (refs.previewPage.textContent = `Halaman ${page} dari ${total}`),
+        onZoom: (zoom, atMin, atMax) => {
+          refs.previewZoom.textContent = `${Math.round(zoom * 100)}%`;
+          refs.zoomOutBtn.disabled = atMin;
+          refs.zoomInBtn.disabled = atMax;
+        },
+      });
+      if (!viewer) return;
+      session.viewer = viewer;
+      session.blobUrl = URL.createObjectURL(blob);
+      refs.previewDownload.href = session.blobUrl;
+      refs.previewDownload.download = `${citationSlug(a)}.pdf`;
+      refs.previewToolbar.hidden = false;
+      const host = res.headers.get('X-Pdf-Host');
+      if (host) refs.previewSub.textContent += ` · PDF dari ${host.replace(/^www\./, '')}`;
+    } catch {
+      if (signal.aborted) return;
+      const reason = a.isOpenAccess
+        ? 'Situs penerbitnya tidak mengizinkan PDF dibuka dari aplikasi lain, atau sedang lambat.'
+        : 'Artikel ini kemungkinan berbayar, jadi hanya abstraknya yang bisa ditampilkan.';
+      renderPreviewSummary(a, `<div class="preview-status is-empty" role="status"><span><strong>PDF tidak tersedia di sini.</strong> ${reason}</span></div>`);
+    }
   }
 
   function citationSlug(a) {
@@ -1330,7 +1630,7 @@
     closeOverlays();
     refs.savedFooter.hidden = !state.saved.length;
     refs.savedList.innerHTML = state.saved.length
-      ? state.saved.map((a, idx) => `<div class="saved-item"><div class="saved-row">${thumbHtml(a.journal, a.year, 'j-thumb-sm')}<div class="saved-info"><strong data-os="${idx}">${escapeHtml(a.title)}</strong><span class="f-hint">${escapeHtml(a.journal || '')} · ${a.year || '—'}</span></div><button type="button" class="text-link" data-rs="${idx}">Hapus</button></div></div>`).join('')
+      ? state.saved.map((a, idx) => `<div class="saved-item"><div class="saved-row">${thumbHtml(a, 'j-thumb-sm')}<div class="saved-info"><strong data-os="${idx}">${escapeHtml(a.title)}</strong><span class="f-hint">${escapeHtml(a.journal || '')} · ${a.year || '—'}</span></div><button type="button" class="text-link" data-rs="${idx}">Hapus</button></div></div>`).join('')
       : '<div class="loading-box">Belum ada artikel tersimpan.</div>';
     refs.savedList.querySelectorAll('[data-os]').forEach((n) => n.addEventListener('click', () => openDetail(state.saved[Number(n.dataset.os)])));
     refs.savedList.querySelectorAll('[data-rs]').forEach((n) => n.addEventListener('click', () => {
@@ -1394,24 +1694,24 @@
           <div class="vr-head">
             <div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">${escapeHtml(p.name || q)}</h3>${qualityBadge(p, false)}</div>
-              <div class="f-hint mono">${p.issn ? `ISSN ${escapeHtml(p.issn)}` : 'Tanpa ISSN'} ${p.publisher ? `· ${escapeHtml(p.publisher)}` : ''}</div>
+              <div class="vr-meta">${p.issn ? `ISSN ${escapeHtml(p.issn)}` : 'Tanpa ISSN'} ${p.publisher ? `· ${escapeHtml(p.publisher)}` : ''}</div>
               ${p.id ? `<button type="button" id="vrPickBtn" class="btn-primary-grad" style="margin-top:8px;height:32px;font-size:12px">Cari artikel di jurnal ini</button>` : ''}
             </div>
             <div class="vr-score"><strong>${p.score ?? '—'}</strong><span>${escapeHtml(p.label)}</span></div>
           </div>
           <div class="verify-mini-grid">
-            <div class="verify-mini-stat"><span>2yr Citedness</span><strong>${p.stats?.twoYrCitedness ?? '—'}</strong></div>
-            <div class="verify-mini-stat"><span>h-index</span><strong>${p.stats?.hIndex ?? '—'}</strong></div>
-            <div class="verify-mini-stat"><span>Terbit Terakhir</span><strong>${p.lastYear ?? '—'}</strong></div>
-            <div class="verify-mini-stat"><span>DOAJ</span><strong>${p.inDoaj ? 'Ya' : 'Tidak'}</strong></div>
-            <div class="verify-mini-stat"><span>i10-index</span><strong>${p.stats?.i10Index ?? '—'}</strong></div>
-            <div class="verify-mini-stat"><span>Total Karya</span><strong>${(p.stats?.worksCount || 0).toLocaleString('id-ID')}</strong></div>
+            ${miniStat('Sitasi 2 thn', formatNumber(p.stats?.twoYrCitedness))}
+            ${miniStat('h-index', formatNumber(p.stats?.hIndex))}
+            ${miniStat('Terbit terakhir', p.lastYear ?? '—')}
+            ${miniStat('DOAJ', p.inDoaj ? 'Ya' : 'Tidak')}
+            ${miniStat('i10-index', formatNumber(p.stats?.i10Index))}
+            ${miniStat('Total karya', formatNumber(p.stats?.worksCount || 0))}
           </div>
-          <ul class="verify-list">${(p.checks || []).map((c) => `<li class="ok">✓ ${escapeHtml(c)}</li>`).join('')}${(p.warnings || []).map((w) => `<li class="warn">⚠ ${escapeHtml(w)}</li>`).join('')}</ul>
+          ${verifyListHtml(p)}
         </div>`;
       const pick = el('vrPickBtn');
       if (pick) pick.addEventListener('click', () => {
-        setProvider('openalex');
+        setProvider(DEFAULT_PROVIDER);
         state.selectedJournals = [{ id: p.id, name: p.name, issn: p.issn, publisher: p.publisher }];
         renderSelectedJournals();
         renderActiveChips();
@@ -1435,10 +1735,10 @@
       a.click();
     };
     if (fmt === 'csv') {
-      const h = ['Title', 'Authors', 'Journal', 'ISSN', 'Year', 'UpToDate', 'Citations', 'QualityScore', 'QualityTier', 'QualityLabel', 'DOAJ', 'HIndex', 'TwoYrCitedness', 'OpenAccess', 'DOI', 'PDF_URL', 'Abstract'];
+      const h = ['Title', 'Authors', 'Journal', 'ISSN', 'Year', 'UpToDate', 'Citations', 'QualityScore', 'QualityTier', 'QualityLabel', 'IndexedIn', 'DOAJ', 'HIndex', 'TwoYrCitedness', 'OpenAccess', 'DOI', 'PDF_URL', 'Abstract'];
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const upToDate = (i) => (typeof i.year === 'number' && i.year >= state.upToDateMinYear ? 'Ya' : 'Tidak');
-      dl(`\uFEFF${h.join(',')}\n${items.map((i) => [i.title, i.authors.join('; '), i.journal, i.issn, i.year ?? '', upToDate(i), i.citations ?? '', i.verification?.score ?? '', i.verification?.tier ?? '', i.verification?.label ?? '', i.verification?.inDoaj ?? '', i.verification?.stats?.hIndex ?? '', i.verification?.stats?.twoYrCitedness ?? '', i.isOpenAccess, i.doi, i.pdfUrl, i.abstract].map(esc).join(',')).join('\n')}`, `jurnallens-${stamp}.csv`, 'text/csv;charset=utf-8');
+      dl(`\uFEFF${h.join(',')}\n${items.map((i) => [i.title, i.authors.join('; '), i.journal, i.issn, i.year ?? '', upToDate(i), i.citations ?? '', i.verification?.score ?? '', i.verification?.tier ?? '', i.verification?.label ?? '', (i.indexes || []).join('; '), i.verification?.inDoaj ?? '', i.verification?.stats?.hIndex ?? '', i.verification?.stats?.twoYrCitedness ?? '', i.isOpenAccess, i.doi, i.pdfUrl, i.abstract].map(esc).join(',')).join('\n')}`, `jurnallens-${stamp}.csv`, 'text/csv;charset=utf-8');
     } else if (fmt === 'json') dl(JSON.stringify(items, null, 2), `jurnallens-${stamp}.json`, 'application/json');
     else if (fmt === 'bib') dl(items.map((i, idx) => formatBibtex(i, idx + 1)).join('\n\n'), `jurnallens-${stamp}.bib`, 'application/x-bibtex');
     else if (fmt === 'ris') dl(items.map((i) => formatRis(i)).join('\n\n'), `jurnallens-${stamp}.ris`, 'application/x-research-info-systems');
@@ -1467,7 +1767,7 @@
     applyClientFiltersAndRender();
   });
 
-  [refs.openFilterBtn, refs.openFilterDrawerBtn2, refs.sidebarSettingsBtn, refs.promoFilterBtn, refs.heroFilterBtn].forEach((b) =>
+  [refs.openFilterBtn, refs.openFilterDrawerBtn2, refs.sidebarSettingsBtn, refs.heroFilterBtn].forEach((b) =>
     b.addEventListener('click', openFilterDrawer)
   );
   refs.applyFilterBtn.addEventListener('click', () => {
@@ -1482,11 +1782,15 @@
   refs.closeCompareBtn.addEventListener('click', closeOverlays);
   refs.closeVerifyBtn.addEventListener('click', closeOverlays);
   refs.closeCiteBtn.addEventListener('click', closeOverlays);
+  refs.closePreviewBtn.addEventListener('click', closeOverlays);
+  refs.zoomOutBtn.addEventListener('click', () => preview?.viewer?.zoomBy(-0.25));
+  refs.zoomInBtn.addEventListener('click', () => preview?.viewer?.zoomBy(0.25));
+  refs.previewCiteBtn.addEventListener('click', () => preview && openCiteModal(preview.article));
+  refs.previewDetailBtn.addEventListener('click', () => preview && openDetail(preview.article));
   refs.backdrop.addEventListener('click', closeOverlays);
   refs.closeErrorBtn.addEventListener('click', () => (refs.errorBar.hidden = true));
 
   refs.openCompareBtn.addEventListener('click', openCompareModal);
-  refs.promoCompareBtn.addEventListener('click', openCompareModal);
   refs.openVerifyBtn.addEventListener('click', () => openVerifyModal());
   refs.distVerifyLink.addEventListener('click', () => openVerifyModal());
   refs.inspectJournalBtn.addEventListener('click', () => openVerifyModal(state.activeArticle?.issn || state.activeArticle?.journal || ''));
@@ -1531,7 +1835,7 @@
   refs.downloadCiteBtn.addEventListener('click', () => downloadCitation(state.citeArticle));
 
   refs.resetAllBtn.addEventListener('click', () => {
-    setProvider('openalex');
+    setProvider(DEFAULT_PROVIDER);
     state.selectedJournals = [];
     state.activeField = null;
     state.tierFilter = null;
@@ -1555,17 +1859,18 @@
   });
 
   function loadShowcase() {
+    const typed = refs.keywordInput.value;
     refs.keywordInput.value = 'artificial intelligence';
     setYearRange(2022, CURRENT_YEAR);
     startSearch({ isShowcase: true });
-    refs.keywordInput.value = '';
+    refs.keywordInput.value = typed;
   }
 
   async function init() {
     const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
     setTheme(savedTheme);
     loadStorage();
-    setProvider('openalex');
+    setProvider(DEFAULT_PROVIDER);
     syncYearSliderVisual();
     refs.pageDate.textContent = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
@@ -1579,7 +1884,8 @@
       refs.errorText.textContent = 'Gagal memuat katalog jurnal.';
       refs.errorBar.hidden = false;
     }
-    loadShowcase();
+    // Pengguna bisa sudah mencari selagi katalog dimuat; hasilnya jangan ditimpa contoh.
+    if (!state.currentKeyword) loadShowcase();
   }
 
   init();

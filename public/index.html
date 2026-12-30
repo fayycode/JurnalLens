@@ -83,22 +83,6 @@
           </button>
         </nav>
 
-        <!-- Gradient Action Card matching reference -->
-        <div class="sidebar-promo">
-          <div class="promo-avatars" aria-hidden="true">
-            <span style="background:#0e7490">N</span>
-            <span style="background:#1d4ed8">S</span>
-            <span style="background:#0e8fb0">IA</span>
-            <span style="background:#0f766e">NC</span>
-            <span class="promo-more">8+</span>
-          </div>
-          <p class="promo-text">Filter cepat jurnal terverifikasi atau bandingkan hingga 4 artikel berdampingan.</p>
-          <div class="promo-actions">
-            <button type="button" id="promoCompareBtn" class="promo-btn promo-btn-ghost">Compare</button>
-            <button type="button" id="promoFilterBtn" class="promo-btn promo-btn-solid">Filter</button>
-          </div>
-        </div>
-
         <div class="sidebar-bottom">
           <button type="button" id="sidebarSettingsBtn" class="bottom-link">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -123,7 +107,7 @@
       <!-- Top Header -->
       <header class="topbar">
         <div class="topbar-title-wrap">
-          <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Menu">
+          <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
           </button>
           <div>
@@ -141,7 +125,7 @@
             <input
               type="text"
               id="keywordInput"
-              placeholder="Cari keyword relevan (mis. manfaat parenting)…"
+              placeholder="Cari keyword jurnal…"
               aria-label="Cari keyword jurnal"
             />
             <button type="submit" id="searchBtn" class="search-go-btn">Cari</button>
@@ -187,9 +171,9 @@
           </button>
 
           <button type="button" id="openVerifyBtn" class="profile-chip" title="Verifikasi kualitas jurnal">
-            <span class="profile-avatar">JS</span>
+            <span class="profile-avatar">JL</span>
             <span class="profile-meta">
-              <strong id="activeProviderLabel">OpenAlex</strong>
+              <strong id="activeProviderLabel">Terverifikasi</strong>
               <span>Mode Akurat</span>
             </span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
@@ -222,7 +206,7 @@
         <!-- Hero Gradient Banner -->
         <section class="hero-banner">
           <div class="hero-copy">
-            <span class="hero-eyebrow" id="heroEyebrow">OpenAlex · Crossref · DOAJ · OJS Scraper</span>
+            <span class="hero-eyebrow" id="heroEyebrow">DOAJ · PubMed · ERIC · Garuda · PLOS · J-STAGE · OpenAlex</span>
             <h2 class="hero-headline" id="heroHeadline">Riset &amp; Verifikasi Jurnal Spesifik Berbasis Keyword</h2>
             <div class="hero-actions">
               <button type="button" id="heroFilterBtn" class="hero-cta">Pilih Jurnal Spesifik</button>
@@ -359,13 +343,10 @@
 
         <!-- Compact Inline Filter Strip -->
         <div class="filter-strip">
+          <div class="strip-sources">
+            <div class="source-pills" id="sourcePills" role="group" aria-label="Sumber data"></div>
+          </div>
           <div class="strip-left">
-            <div class="source-pills" role="tablist" aria-label="Sumber data">
-              <button type="button" class="source-pill active" data-provider="openalex">OpenAlex</button>
-              <button type="button" class="source-pill" data-provider="crossref">Crossref</button>
-              <button type="button" class="source-pill" data-provider="doaj">DOAJ</button>
-              <button type="button" class="source-pill" data-provider="ojs">URL OJS</button>
-            </div>
             <button type="button" id="toggleHideOutdatedBtn" class="strip-toggle">
               <span>Hanya Up-to-Date</span>
               <span class="strip-count" id="outdatedCountBadge">0</span>
@@ -424,12 +405,8 @@
     <div class="drawer-body">
       <div class="f-group">
         <span class="f-label">Sumber Data</span>
-        <div class="f-radio-grid">
-          <label class="f-pill-radio"><input type="radio" name="drawerProvider" value="openalex" checked /><span>OpenAlex</span></label>
-          <label class="f-pill-radio"><input type="radio" name="drawerProvider" value="crossref" /><span>Crossref</span></label>
-          <label class="f-pill-radio"><input type="radio" name="drawerProvider" value="doaj" /><span>DOAJ</span></label>
-          <label class="f-pill-radio"><input type="radio" name="drawerProvider" value="ojs" /><span>URL OJS</span></label>
-        </div>
+        <div class="f-radio-grid" id="drawerProviderGrid"></div>
+        <p class="f-hint" id="providerHint"></p>
       </div>
 
       <div class="f-group" id="journalFilterGroup">
@@ -517,56 +494,57 @@
       <button type="button" id="closeDetailBtn" class="circle-close" aria-label="Tutup">×</button>
     </div>
     <div class="drawer-body">
-      <div class="drawer-article-head">
+      <header class="drawer-article-head">
         <div id="drawerThumb" class="drawer-thumb"></div>
-        <h2 id="drawerTitle" class="drawer-title"></h2>
-      </div>
+        <div class="drawer-article-info">
+          <p id="drawerJournal" class="drawer-journal"></p>
+          <h2 id="drawerTitle" class="drawer-title"></h2>
+        </div>
+      </header>
       <p id="drawerAuthors" class="drawer-authors"></p>
-      <div id="drawerMeta" class="drawer-meta mono"></div>
       <div id="drawerActions" class="drawer-actions"></div>
+      <dl id="drawerMeta" class="drawer-meta"></dl>
 
-      <div class="drawer-section">
-        <div class="section-row-between">
-          <span class="f-label">Verifikasi &amp; Kualitas Jurnal</span>
+      <section class="drawer-section">
+        <div class="drawer-section-head">
+          <h3>Kualitas jurnal</h3>
           <button type="button" id="inspectJournalBtn" class="text-link">Cek lengkap →</button>
         </div>
         <div id="drawerVerifyBox" class="verify-box"></div>
-      </div>
+      </section>
 
-      <div class="drawer-section">
-        <span class="f-label">Alasan Cocok</span>
+      <section class="drawer-section">
+        <h3>Alasan cocok</h3>
         <div id="drawerReasons" class="reasons-row"></div>
-      </div>
+      </section>
 
-      <div class="drawer-section">
-        <span class="f-label">Abstrak</span>
+      <section class="drawer-section">
+        <h3>Abstrak</h3>
         <p id="drawerAbstract" class="drawer-abstract"></p>
-      </div>
+      </section>
 
-      <div id="drawerKeywordsWrap" class="drawer-section" hidden>
-        <span class="f-label">Topik / Kata Kunci</span>
+      <section id="drawerKeywordsWrap" class="drawer-section" hidden>
+        <h3>Topik &amp; kata kunci</h3>
         <div id="drawerKeywords" class="tags-wrap"></div>
-      </div>
+      </section>
 
-      <div class="drawer-section">
-        <div class="section-row-between">
-          <span class="f-label">Kutipan</span>
-          <div class="cite-tabs" role="tablist" aria-label="Gaya pengutipan">
-            <button type="button" class="cite-tab active" data-cite="apa">APA 7</button>
-            <button type="button" class="cite-tab" data-cite="mla">MLA 9</button>
-            <button type="button" class="cite-tab" data-cite="chicago">Chicago</button>
-            <button type="button" class="cite-tab" data-cite="harvard">Harvard</button>
-            <button type="button" class="cite-tab" data-cite="ieee">IEEE</button>
-            <button type="button" class="cite-tab" data-cite="bibtex">BibTeX</button>
-            <button type="button" class="cite-tab" data-cite="ris">RIS</button>
-          </div>
+      <section class="drawer-section">
+        <h3>Kutipan</h3>
+        <div class="cite-tabs cite-tabs-pills" role="tablist" aria-label="Gaya pengutipan">
+          <button type="button" class="cite-tab active" data-cite="apa">APA 7</button>
+          <button type="button" class="cite-tab" data-cite="mla">MLA 9</button>
+          <button type="button" class="cite-tab" data-cite="chicago">Chicago</button>
+          <button type="button" class="cite-tab" data-cite="harvard">Harvard</button>
+          <button type="button" class="cite-tab" data-cite="ieee">IEEE</button>
+          <button type="button" class="cite-tab" data-cite="bibtex">BibTeX</button>
+          <button type="button" class="cite-tab" data-cite="ris">RIS</button>
         </div>
         <pre id="citationBox" class="citation-box"></pre>
         <div class="cite-actions">
           <button type="button" id="copyCiteBtn" class="btn-primary-grad cite-action-btn">Salin Kutipan</button>
           <button type="button" id="downloadCiteBtnDrawer" class="soft-cta-pill cite-action-btn">Unduh Sitasi</button>
         </div>
-      </div>
+      </section>
     </div>
   </aside>
 
@@ -611,6 +589,32 @@
       <div id="verifyResult" class="verify-result">
         <p class="loading-box">Masukkan nama jurnal atau ISSN untuk melihat skor kualitas, status DOAJ, keaktifan terbit, dan peringatan.</p>
       </div>
+    </div>
+  </div>
+
+  <!-- Article Preview Modal -->
+  <div id="previewModal" class="modal modal-preview" hidden role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+    <div class="drawer-head">
+      <div class="preview-heading">
+        <h2 id="previewTitle"></h2>
+        <span id="previewSub"></span>
+      </div>
+      <button type="button" id="closePreviewBtn" class="circle-close" aria-label="Tutup">×</button>
+    </div>
+    <div id="previewToolbar" class="preview-toolbar" hidden>
+      <span id="previewPage" class="preview-page" aria-live="polite"></span>
+      <div class="preview-zoom" role="group" aria-label="Perbesaran">
+        <button type="button" id="zoomOutBtn" aria-label="Perkecil">−</button>
+        <span id="previewZoom">100%</span>
+        <button type="button" id="zoomInBtn" aria-label="Perbesar">+</button>
+      </div>
+      <a id="previewDownload" class="text-link">Unduh</a>
+    </div>
+    <div id="previewBody" class="preview-body" tabindex="0"></div>
+    <div class="preview-footer">
+      <button type="button" id="previewCiteBtn" class="cite-btn">Kutip</button>
+      <button type="button" id="previewDetailBtn" class="cite-btn">Lihat detail</button>
+      <a id="previewOpenLink" class="detail-btn" target="_blank" rel="noopener">Buka di situs asal ↗</a>
     </div>
   </div>
 
