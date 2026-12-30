@@ -1,6 +1,8 @@
 import express from 'express';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { waitUntil } from '@vercel/functions';
 import {
   searchJournals,
   scrapeOpenAlex,
@@ -22,6 +24,8 @@ import { summarizeArticle } from './lib/summary.js';
 import { accountRoutes, currentUser, sameOriginOnly } from './lib/account-routes.js';
 import { tokenRoutes } from './lib/token-routes.js';
 import { isBillingOn, startTokenService } from './lib/tokens.js';
+import { isPersistent } from './lib/db.js';
+import { isServerless } from './lib/storage.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,7 +51,8 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3456;
 
 // Isi TRUST_PROXY (mis. 1) bila server berada di belakang proxy HTTPS.
-if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+const proxies = process.env.TRUST_PROXY || (isServerless ? '1' : '');
+if (proxies) app.set('trust proxy', Number(proxies) || proxies);
 
 app.use('/api', accountRoutes); // punya batas ukuran sendiri, jadi dipasang sebelum pembaca JSON umum
 app.use(express.json({ limit: '1mb' }));
@@ -137,15 +142,19 @@ app.post('/api/covers', async (req, res) => {
 });
 
 app.get('/api/cover/:id', async (req, res) => {
-  const cover = await readCover(req.params.id);
+  const cover = await readCover(req.params.id, req.query.item);
   if (!cover) return res.status(404).end();
   res.setHeader('Content-Type', cover.type);
-  res.setHeader('Cache-Control', 'public, max-age=604800');
+  res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   // SVG dari situs luar tidak boleh menjalankan skrip bila dibuka langsung.
   res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   res.send(cover.body);
 });
+
+function* chunksOf(buffer, size = 256 * 1024) {
+  for (let at = 0; at < buffer.length; at += size) yield buffer.subarray(at, at + size);
+}
 
 /** PDF artikel untuk modal preview; hanya berkas yang isinya benar-benar PDF yang diteruskan. */
 app.get('/api/preview', async (req, res) => {
@@ -155,7 +164,8 @@ app.get('/api/preview', async (req, res) => {
   res.setHeader('Cache-Control', 'private, max-age=3600');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Pdf-Host', new URL(pdf.url).hostname);
-  res.send(pdf.body);
+  // Dikirim bertahap, karena Vercel membatasi jawaban sekali kirim sampai 4,5 MB.
+  Readable.from(chunksOf(pdf.body)).pipe(res);
 });
 
 const textParam = (value, max = 1000) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -210,8 +220,10 @@ app.post('/api/summary', sameOriginOnly, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const send = (event) => !res.destroyed && res.write(`${JSON.stringify(event)}\n`);
   try {
-    const billing = isBillingOn ? { user: currentUser(req), agreedTokens: Number.isInteger(body.agreedTokens) ? body.agreedTokens : null } : null;
-    await summarizeArticle(article, { signal: controller.signal, send, refresh: body.refresh === true, billing });
+    const billing = isBillingOn ? { user: await currentUser(req), agreedTokens: Number.isInteger(body.agreedTokens) ? body.agreedTokens : null } : null;
+    const work = summarizeArticle(article, { signal: controller.signal, send, refresh: body.refresh === true, billing });
+    waitUntil(work.catch(() => {})); // Vercel tidak menghentikannya walau pembacanya pergi
+    await work;
   } catch (err) {
     if (!controller.signal.aborted) send({ type: 'error', code: err.code, message: err.message });
   }
@@ -369,7 +381,8 @@ app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-startRetractionUpdates();
+await startRetractionUpdates();
+if (!isPersistent) console.warn('Akun, token, dan rangkuman AI mati karena TURSO_DATABASE_URL belum diisi. Langkahnya ada di README.');
 startTokenService();
 
 app.listen(PORT, () => {

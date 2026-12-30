@@ -9,10 +9,13 @@
     "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch server.js",
     "reset-password": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/reset-password.js",
     "check:design": "node scripts/check-design.js",
-    "tokens": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/tokens.js"
+    "tokens": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/tokens.js",
+    "build": "node scripts/build.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@libsql/client": "^0.18.0",
+    "@vercel/functions": "^4.0.9",
     "cheerio": "^1.0.0",
     "express": "^4.21.2",
     "nodemailer": "^11.4.1",

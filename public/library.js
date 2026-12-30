@@ -12,6 +12,8 @@ const KEYS = {
 const SYNC_KEY = 'jurnallens_sync_v1';
 const MAX_HISTORY = 50;
 const SYNC_DELAY_MS = 1500;
+const MAX_PARCEL_CHARS = 1_000_000;
+const MAX_PARCEL_ITEMS = 300;
 const SYNC_INTERVAL_MS = 60_000;
 
 const events = new EventTarget();
@@ -176,7 +178,7 @@ window.addEventListener('storage', (e) => {
 /** `status`: 'idle' | 'syncing' | 'offline' */
 export const account = { user: null, status: 'idle', syncedAt: null, error: '' };
 /** Cara masuk yang tersedia. `google`: 'on' | 'setup' | 'off'; `mail`: server bisa mengirim kode lewat email. */
-export const signInMethods = { google: 'off', mail: false };
+export const signInMethods = { isAvailable: true, google: 'off', mail: false };
 
 function setAccount(changes) {
   Object.assign(account, changes);
@@ -273,9 +275,24 @@ function collectChanges(sent) {
   });
 }
 
+/** Koleksi besar dikirim beberapa kali, supaya tiap kiriman di bawah batas ukuran server. */
+function nextParcel() {
+  const sent = {};
+  const changes = [];
+  let size = 0;
+  for (const [key, updatedAt] of Object.entries(link.pending)) {
+    const change = collectChanges({ [key]: updatedAt });
+    size += JSON.stringify(change).length;
+    if (changes.length && (size > MAX_PARCEL_CHARS || changes.length >= MAX_PARCEL_ITEMS)) break;
+    sent[key] = updatedAt;
+    changes.push(...change);
+  }
+  return { sent, changes };
+}
+
 async function exchange() {
-  const sent = { ...link.pending };
-  const { revision, records } = await postJson('/sync', { since: link.revision, changes: collectChanges(sent) });
+  const { sent, changes } = nextParcel();
+  const { revision, records } = await postJson('/sync', { since: link.revision, changes });
   for (const [key, updatedAt] of Object.entries(sent)) {
     if (link.pending[key] !== updatedAt) continue; // diubah lagi selama pengiriman
     delete link.pending[key];
@@ -302,7 +319,7 @@ export function syncNow() {
   running ??= (async () => {
     setAccount({ status: 'syncing' });
     try {
-      await exchange();
+      do await exchange(); while (unsyncedCount());
       setAccount({ status: 'idle', syncedAt: Date.now(), error: '' });
     } catch (err) {
       if (err.status === 401) setAccount({ user: null, status: 'idle', error: 'Sesi berakhir. Masuk lagi untuk melanjutkan sinkronisasi.' });
@@ -318,8 +335,10 @@ export function syncNow() {
 export async function startAccount() {
   try {
     const res = await fetch('/api/account');
-    const { user, google, mail } = await res.json();
-    Object.assign(signInMethods, { google, mail });
+    if (!res.ok) throw new Error();
+    const { user, ...methods } = await res.json();
+    Object.assign(signInMethods, methods);
+    if (!signInMethods.isAvailable) return emit('account');
     if (user) await connect(user);
     else if (link.userId) setAccount({ error: 'Sesi berakhir. Masuk lagi untuk melanjutkan sinkronisasi.' });
   } catch {

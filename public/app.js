@@ -487,7 +487,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
         body: JSON.stringify({ items }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      for await (const found of readLines(res)) setCover(found.key, found.id ? { url: `/api/cover/${found.id}`, kind: found.kind } : null);
+      for await (const found of readLines(res)) setCover(found.key, found.url ? { url: found.url, kind: found.kind } : null);
     } catch {
       /* koneksi putus: sisanya memakai sampul buatan di bawah */
     }
@@ -1697,6 +1697,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   const SUMMARY_FIX = {
     login: '<button type="button" class="btn btn-primary" data-summary-account>Masuk atau buat akun</button>',
     balance: '<button type="button" class="btn btn-primary" data-summary-account>Isi token</button>',
+    unavailable: '',
   };
 
   function quoteHtml({ quote, previous }) {
@@ -1729,7 +1730,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       summary.busy ? `<div class="preview-status" role="status"><span class="chip-spinner"></span><span>${escapeHtml(summary.status)}</span></div>` : '',
       summary.text ? `<div class="summary-text">${summaryHtml(summary.text)}</div>` : '',
       summary.text && !summary.busy && !summary.error ? `<p class="f-hint">${basis} AI bisa keliru, jadi cocokkan dengan naskah aslinya sebelum mengutip.</p>` : '',
-      summary.error ? `<p class="summary-error" role="alert">${escapeHtml(summary.error.message)}</p>${summary.error.code === 'setup' ? setup : ''}${SUMMARY_FIX[summary.error.code] || '<button type="button" class="btn btn-tonal" data-summarize>Coba lagi</button>'}` : '',
+      summary.error ? `<p class="summary-error" role="alert">${escapeHtml(summary.error.message)}</p>${summary.error.code === 'setup' ? setup : ''}${SUMMARY_FIX[summary.error.code] ?? '<button type="button" class="btn btn-tonal" data-summarize>Coba lagi</button>'}` : '',
     ].join('');
   }
 
@@ -1859,7 +1860,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     const saved = library.find(a.id);
     if (!saved) {
       saveArticle(a);
-      showToast(account.user ? 'Disimpan ke akun Anda. Folder dan catatan bisa diatur di Tersimpan.' : 'Disimpan di browser ini. Masuk supaya tersimpan di akun Anda.');
+      showToast(account.user ? 'Disimpan ke akun Anda. Folder dan catatan bisa diatur di Tersimpan.' : signInMethods.isAvailable ? 'Disimpan di browser ini. Masuk supaya tersimpan di akun Anda.' : 'Disimpan di browser ini.');
     } else if (!saved.note || window.confirm('Artikel ini punya catatan. Hapus dari Tersimpan beserta catatannya?')) {
       removeSaved(a.id);
       showToast('Dihapus dari Tersimpan.');
@@ -2265,7 +2266,8 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     refs.accountDot.hidden = !user;
     refs.accountDot.className = `sync-dot is-${status}`;
     refs.accountBtn.title = user ? accountStatusText() : 'Masuk atau buat akun';
-    refs.savedInvite.hidden = Boolean(user);
+    refs.savedInvite.hidden = Boolean(user) || !signInMethods.isAvailable;
+    refs.accountBtn.hidden = !signInMethods.isAvailable;
   }
 
   const passwordField = (name, label, autocomplete) => `<label class="account-field"><span>${label}</span><input type="password" name="${name}" class="text-input" minlength="${autocomplete === 'new-password' ? 8 : 1}" maxlength="200" autocomplete="${autocomplete}" required /></label>`;

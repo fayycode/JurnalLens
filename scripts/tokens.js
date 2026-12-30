@@ -6,9 +6,9 @@ const rupiah = (n) => `Rp${Math.round(n).toLocaleString('id-ID')}`;
 
 try {
   if (command === 'add' && email && Number.isInteger(Number(amount)) && Number(amount) !== 0) {
-    console.log(`Saldo ${email} sekarang ${adjustTokens(email, Number(amount)).toLocaleString('id-ID')} token.`);
+    console.log(`Saldo ${email} sekarang ${(await adjustTokens(email, Number(amount))).toLocaleString('id-ID')} token.`);
   } else if (command === 'report') {
-    const { sales, usage, outstanding } = tokenReport();
+    const { sales, usage, outstanding } = await tokenReport();
     console.log(
       [
         `Penjualan token  : ${rupiah(sales.idr)} dari ${sales.n} pembayaran (sebelum potongan Midtrans)`,

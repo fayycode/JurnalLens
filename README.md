@@ -135,8 +135,22 @@ Semua opsional, ditulis di `.env`:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | – | Mengaktifkan masuk dengan Google |
 | `SMTP_URL` | – | Mengaktifkan kode lewat email |
 | `MAIL_FROM` | akun SMTP | Alamat pengirim |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | – | Basis data online; wajib di Vercel untuk akun dan token |
 | `DATA_DIR` | `./data` | Folder basis data akun |
 | `TRUST_PROXY` | – | Jumlah proxy di depan server |
+
+### Memasang di Vercel
+
+Hubungkan repo ini ke Vercel; pengaturan build-nya sudah ada di `vercel.json`. Pencarian, preview PDF, dan simpan artikel di browser langsung jalan.
+
+Vercel tidak punya disk tetap, jadi akun, token, dan rangkuman AI perlu basis data [Turso](https://turso.tech) dan mati selama belum ada. Cara mengaktifkannya:
+
+1. Pasang [Turso dari Vercel Marketplace](https://vercel.com/marketplace/tursocloud) dan hubungkan ke proyeknya. `TURSO_DATABASE_URL` dan `TURSO_AUTH_TOKEN` terisi otomatis.
+2. Tambahkan variabel lain yang dipakai (tabel di atas) di Settings → Environment Variables. Berkas `.env` di komputer tidak ikut terkirim ke Vercel.
+3. Untuk masuk dengan Google, daftarkan juga `https://alamat-vercel-anda/api/account/google/callback` di Google.
+4. Deploy ulang.
+
+Untuk menjalankan `npm run tokens` atau `npm run reset-password` terhadap basis data itu, isi kedua variabel Turso di `.env` komputer Anda. Server lokal lalu ikut memakai basis data yang sama. Data artikel yang ditarik diperbarui setiap kali deploy.
 
 Mode pengembangan dengan auto-restart:
 
@@ -164,7 +178,9 @@ npm run dev
 │   ├── translate.js     # Terjemahan keyword Indonesia–Inggris
 │   ├── related.js       # Paper serupa dan daftar referensi
 │   ├── summary.js       # Rangkuman AI
-│   ├── accounts.js      # Akun dan sinkronisasi (SQLite)
+│   ├── db.js            # Basis data: SQLite lokal atau Turso
+│   ├── storage.js       # Folder data dan cache
+│   ├── accounts.js      # Akun dan sinkronisasi
 │   ├── account-routes.js
 │   ├── google.js        # Masuk dengan Google
 │   ├── mail.js          # Kode lewat email
@@ -172,7 +188,7 @@ npm run dev
 │   ├── tokens.js        # Saldo token dan pembayaran Midtrans
 │   ├── token-routes.js
 │   └── verification.js  # Verifikasi & skor kualitas jurnal
-├── scripts/             # Kata sandi, saldo token, dan pemeriksa design system
+├── scripts/             # Kata sandi, saldo token, build, dan pemeriksa design system
 └── public/
     ├── index.html       # Struktur halaman & modal
     ├── tokens.css       # Warna, huruf, jarak, sudut (terang & gelap)
