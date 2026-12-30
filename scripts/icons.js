@@ -29,6 +29,7 @@ const ICONS = {
   moon: 'moon-linear',
   compare: 'justice-scale-linear',
   user: 'user-linear',
+  wallet: 'wallet-linear',
   quote: 'quote-linear',
   eye: 'eye-linear',
   close: 'close-linear',

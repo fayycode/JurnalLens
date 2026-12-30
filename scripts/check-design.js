@@ -91,7 +91,7 @@ for (const [theme, tokens] of [['terang', light], ['gelap', dark]]) {
 }
 
 const styles = read('styles.css');
-const markup = ['index.html', 'app.js', 'library.js', 'pdf-viewer.js', 'design.html'].map((name) => [name, read(name)]);
+const markup = ['index.html', 'app.js', 'library.js', 'pdf-viewer.js', 'design.html', 'harga.html', 'harga.js'].map((name) => [name, read(name)]);
 checkStyles('styles.css', styles);
 checkStyles('design.css', read('design.css'));
 for (const [name, text] of markup) checkMarkup(name, text);

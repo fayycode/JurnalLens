@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Harga dan ketentuan token JurnalLens untuk rangkuman AI artikel jurnal. 1 token Rp100." />
+  <title>Harga token JurnalLens</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/tokens.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="reading-page">
+    <header class="reading-head">
+      <div>
+        <h1 class="page-title">Harga token JurnalLens</h1>
+        <p class="account-text">Mencari, memverifikasi, menyimpan, dan mengutip jurnal gratis. Token hanya dipakai untuk rangkuman AI.</p>
+      </div>
+      <a class="btn btn-secondary" href="/"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#arrow-left"></use></svg> Kembali</a>
+    </header>
+
+    <section class="panel-card">
+      <h2 class="panel-title">Paket token</h2>
+      <div id="packs" class="pack-grid">
+        <div class="price-card"><strong>100 token</strong><span>Rp10.000</span></div>
+        <div class="price-card"><strong>250 token</strong><span>Rp25.000</span></div>
+        <div class="price-card"><strong>500 token</strong><span>Rp50.000</span></div>
+        <div class="price-card"><strong>1.000 token</strong><span>Rp100.000</span></div>
+      </div>
+      <p id="saleNote" class="f-hint">Bayar dengan QRIS, GoPay, atau ShopeePay lewat Midtrans.</p>
+      <div><a class="btn btn-primary btn-lg" href="/?isi-token">Masuk dan isi token</a></div>
+    </section>
+
+    <section class="panel-card">
+      <h2 class="panel-title">Yang Anda dapatkan</h2>
+      <p class="account-text">Satu rangkuman AI berbahasa Indonesia dari satu artikel jurnal, dibuat Claude dari PDF lengkapnya bila tersedia atau dari abstraknya.</p>
+      <ul class="verify-list">
+        <li class="ok"><svg class="icon" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg><span>Sekitar 10 token (Rp1.000) untuk rangkuman dari abstrak.</span></li>
+        <li class="ok"><svg class="icon" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg><span>Sekitar 50 token (Rp5.000) untuk PDF 20 halaman.</span></li>
+        <li class="ok"><svg class="icon" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg><span>Harga pastinya ditampilkan dulu, dan token baru dipotong setelah Anda setuju.</span></li>
+      </ul>
+    </section>
+
+    <section class="panel-card">
+      <h2 class="panel-title">Ketentuan</h2>
+      <ul class="verify-list">
+        <li class="ok"><svg class="icon" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg><span>Token masuk otomatis ke akun Anda setelah pembayaran diterima.</span></li>
+        <li class="ok"><svg class="icon" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg><span>Rangkuman yang gagal dibuat tidak memotong token.</span></li>
+        <li class="ok"><svg class="icon" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg><span>Token tidak punya masa berlaku.</span></li>
+        <li class="warn"><svg class="icon" aria-hidden="true"><use href="/icons.svg#status-warning"></use></svg><span>Token yang tersisa hangus bila akunnya dihapus.</span></li>
+        <li class="warn"><svg class="icon" aria-hidden="true"><use href="/icons.svg#status-warning"></use></svg><span>Rangkuman AI bisa keliru. Periksa lagi ke artikel aslinya sebelum dikutip.</span></li>
+      </ul>
+      <p class="account-text">Ada kendala pembayaran? <a href="https://github.com/fayycode/JurnalLens/issues" target="_blank" rel="noopener">Laporkan di GitHub</a> dengan menyebut waktu dan nominalnya. Jangan tulis kata sandi atau data pribadi di sana.</p>
+    </section>
+  </main>
+  <script type="module" src="/harga.js"></script>
+</body>
+</html>

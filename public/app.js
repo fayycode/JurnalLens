@@ -2251,15 +2251,18 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     if (!wallet.enabled || wallet.balance === null) return '';
     const notice = {
       off: 'Pembayaran belum diaktifkan di server ini. Untuk sementara, minta token ke pemilik server.',
+      testing: 'Pembayaran masih diuji coba dan belum dibuka untuk umum.',
+      'no-ai': 'Isi token dibuka setelah rangkuman AI aktif di server ini.',
       sandbox: 'Mode uji coba: pembayarannya tidak memakai uang sungguhan.',
     }[wallet.payment];
-    const packs = wallet.packages.map(({ tokens, price }) => `<button type="button" class="pack-btn" data-buy="${tokens}" ${wallet.payment === 'off' ? 'disabled' : ''}><strong>${formatNumber(tokens)} token</strong><span>${rupiah(price)}</span></button>`).join('');
+    const canBuy = wallet.payment === 'live' || wallet.payment === 'sandbox';
+    const packs = wallet.packages.map(({ tokens, price }) => `<button type="button" class="pack-btn" data-buy="${tokens}" ${canBuy ? '' : 'disabled'}><strong>${formatNumber(tokens)} token</strong><span>${rupiah(price)}</span></button>`).join('');
     const rows = wallet.history.map(({ kind, tokens, note, at }) => `<li><span>${escapeHtml([TOKEN_ENTRY[kind], note].filter(Boolean).join(': '))}<span class="f-hint">${formatWhen(at)}</span></span><strong>${tokens > 0 ? '+' : ''}${formatNumber(tokens)}</strong></li>`).join('');
     return `<section class="wallet" aria-label="Token">
         <p class="wallet-balance"><strong>${formatNumber(wallet.balance)}</strong> token</p>
         <p class="account-text">Token dipakai untuk rangkuman AI: sekitar 10 token dari abstrak, atau 50 token dari PDF 20 halaman. Harga pastinya ditampilkan sebelum rangkuman dibuat.</p>
         <div class="pack-grid">${packs}</div>
-        <p class="f-hint">${notice || 'Bayar dengan QRIS, GoPay, atau ShopeePay lewat Midtrans.'}</p>
+        <p class="f-hint">${notice || 'Bayar dengan QRIS, GoPay, atau ShopeePay lewat Midtrans.'} <a href="/harga.html">Ketentuan token</a></p>
         <p class="summary-error" id="walletError" role="alert" hidden></p>
         ${rows ? `<details class="lookup"><summary>Riwayat token</summary><ul class="wallet-history">${rows}</ul></details>` : ''}
       </section>`;
@@ -2872,6 +2875,10 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     startAccount().then(() => {
       finishTopup();
       finishGoogle();
+      if (new URLSearchParams(location.search).has('isi-token')) {
+        history.replaceState(null, '', location.pathname);
+        openAccountModal();
+      }
     });
     checkSavedRetractions();
     setProvider(DEFAULT_PROVIDER);

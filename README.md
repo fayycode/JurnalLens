@@ -75,8 +75,10 @@ Harga satu rangkuman = perkiraan biaya Claude × kurs dolar hari ini × (1 + keu
 Untuk menerima pembayaran:
 
 1. Daftar di [Midtrans](https://midtrans.com), lalu ambil Server Key di Settings → Access Keys. Mulai dari lingkungan Sandbox untuk mencoba.
-2. Isi `MIDTRANS_SERVER_KEY` di `.env`. Setelah siap menerima uang sungguhan, ganti dengan key Production dan tambahkan `MIDTRANS_PRODUCTION=1`. Jangan buka server ke publik dengan key Sandbox: pembayarannya tidak sungguhan, tetapi tokennya tetap bisa dipakai.
-3. Di Settings → Configuration, isi Payment Notification URL dengan `https://alamat-anda/api/tokens/notify`. Tanpa ini token tetap masuk, paling lama sekitar 10 menit setelah dibayar.
+2. Isi `MIDTRANS_SERVER_KEY` di `.env` atau di Environment Variables Vercel, dan `MIDTRANS_TESTERS` dengan email akun yang boleh mencoba. Pembayaran Sandbox tidak memakai uang tetapi tokennya sungguhan, jadi di Vercel hanya akun itu yang bisa membeli. Daftarkan akunnya dulu sebelum emailnya ditulis di sini.
+3. Setelah siap menerima uang sungguhan, ganti dengan key Production dan tambahkan `MIDTRANS_PRODUCTION=1`. Di Vercel, penjualan baru terbuka setelah `ANTHROPIC_API_KEY` juga terisi, supaya token yang dibeli bisa dipakai.
+
+Alamat notifikasi dikirim bersama setiap pesanan, jadi tidak perlu diatur di dashboard Midtrans. Harga dan ketentuan token bisa dibaca siapa saja di `/harga.html`.
 
 Perintah untuk pemilik server:
 
@@ -130,6 +132,7 @@ Semua opsional, ditulis di `.env`:
 | `USD_IDR` | kurs harian | Kurs tetap, misalnya `18500` |
 | `MIDTRANS_SERVER_KEY` | – | Mengaktifkan pembayaran |
 | `MIDTRANS_PRODUCTION` | – | `1` untuk menerima uang sungguhan |
+| `MIDTRANS_TESTERS` | – | Email yang boleh membeli dalam mode uji coba, dipisah koma |
 | `AI_DAILY_LIMIT` | `30` | Batas rangkuman baru per hari saat `TOKEN_BILLING=off` |
 | `AI_MAX_PAGES` | `60` | Batas halaman PDF yang dikirim |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | – | Mengaktifkan masuk dengan Google |
@@ -198,6 +201,7 @@ npm run dev
     ├── design.html      # Contoh hidup design system
     ├── library.js       # Koleksi, folder, riwayat, dan sinkronisasi
     ├── wallet.js        # Saldo dan isi token
+    ├── harga.html       # Harga dan ketentuan token
     └── app.js           # Logika pencarian, filter, kutipan, export, tema
 ```
 

@@ -97,6 +97,7 @@ Ukuran bawaan 32px berbentuk pil, untuk kartu dan baris alat. `.btn-lg` 40px ber
 - `.google-btn` untuk masuk dengan Google. Warna, logo, dan kalimatnya ("Lanjutkan dengan Google") mengikuti panduan merek Google, jadi jangan diubah. Pisahkan dari formulir dengan `.or-line`.
 - `.invite-box` untuk ajakan masuk di dalam drawer. Fitur di bawahnya harus tetap bisa dipakai tanpa masuk.
 - `.pack-grid` berisi `.pack-btn` untuk pilihan yang punya harga. Harga selalu terlihat sebelum pengguna menekan tombol yang memotong token atau uang.
+- `.price-card` untuk harga yang hanya dibaca, tanpa bisa ditekan. `.reading-page` untuk halaman bacaan di luar aplikasi, contohnya `/harga.html`.
 
 ## Tulisan
 
