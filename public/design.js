@@ -62,3 +62,10 @@ document.getElementById('themeToggle').addEventListener('click', (event) => {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   event.currentTarget.textContent = dark ? 'Tema terang' : 'Tema gelap';
 });
+
+const sprite = new DOMParser().parseFromString(await (await fetch('/icons.svg')).text(), 'image/svg+xml');
+for (const { id } of sprite.querySelectorAll('symbol')) {
+  const cell = node('div', 'ds-icon', node('code', '', id));
+  cell.insertAdjacentHTML('afterbegin', `<svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#${id}"></use></svg>`);
+  document.getElementById('dsIcons').append(cell);
+}

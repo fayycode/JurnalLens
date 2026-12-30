@@ -23,7 +23,7 @@ Tenang, rapi, dan padat informasi, dengan warna cyan kebiruan. Judul artikel dan
 
 - Gradien hanya untuk banner utama (`--hero-grad`), logo, tombol utama, batang grafik tertinggi, dan pilihan rentang waktu (`--promo-grad`).
 - Kartu dibedakan dari latar dengan garis `--border` dan bayangan tipis `--shadow-card`. Bayangan tebal hanya untuk lapisan yang mengambang: menu, drawer, dan modal.
-- Ikon berupa garis 24×24 dengan `stroke="currentColor"` dan tebal 1,8 sampai 2. Tidak memakai emoji.
+- Semua ikon berasal dari Solar, lihat bagian Ikon. Tidak memakai emoji, SVG gambar sendiri, atau huruf seperti × dan → sebagai ikon.
 
 ## Warna
 
@@ -53,6 +53,21 @@ Inter untuk semua teks, JetBrains Mono untuk angka dan kode. Hanya tujuh ukuran,
 
 - Antarbagian halaman `--space-20`, isi panel `--space-16`, isi kartu `--space-10`, antartombol `--space-8`, ikon ke teks `--space-6`.
 - Makin besar kotaknya, makin besar sudutnya: panel dan modal 20, kartu 14, input dan tombol besar 10, sampul 8. Tombol kecil, badge, dan chip selalu `--radius-pill`.
+
+## Ikon
+
+Ikon berasal dari [Solar](https://icon-sets.iconify.design/solar/) dan dikumpulkan di `public/icons.svg`. Warnanya mengikuti teks.
+
+```html
+<svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#bookmark"></use></svg>
+```
+
+- Di `app.js` cukup `icon('bookmark', 'icon-sm')`.
+- Gaya garis (`-linear`) untuk menu dan tindakan. Gaya isi (`-bold`) hanya untuk keadaan aktif, status, dan kartu angka.
+- Ukuran: `.icon-sm` 14px di dalam tombol, badge, dan tautan; `.icon` 18px untuk tombol ikon; `.icon-lg` 20px untuk menu samping dan kartu angka.
+- Menambah ikon: tulis namanya di `scripts/icons.js`, lalu jalankan `npm run icons`. Jangan mengubah `icons.svg` langsung.
+- Tombol yang hanya berisi ikon wajib punya `aria-label`.
+- Logo Google (`google.svg`) tetap memakai berkas resminya.
 
 ## Komponen
 

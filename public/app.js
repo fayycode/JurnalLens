@@ -12,16 +12,8 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   const BILINGUAL_KEY = 'jurnallens_bilingual_v1';
   const CURRENT_YEAR = new Date().getFullYear();
 
-  const ICONS = {
-    cpu: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>`,
-    spark: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>`,
-    flask: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 2v7.31L4.6 18.6A2 2 0 0 0 6.3 21.5h11.4a2 2 0 0 0 1.7-2.9L14 9.31V2"/></svg>`,
-    heart: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`,
-    briefcase: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`,
-    leaf: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg>`,
-    dna: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 2c-1.8 2-2.5 4-2.8 6"/><path d="M9 22c1.8-2 2.5-4 2.8-6"/></svg>`,
-    book: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>`,
-  };
+  /** Ikon Solar dari public/icons.svg. Daftarnya ada di scripts/icons.js. */
+  const icon = (name, extra = '') => `<svg class="icon${extra && ` ${extra}`}" aria-hidden="true"><use href="/icons.svg#${name}"></use></svg>`;
 
   const PALETTE = ['#0e7490', '#2563eb', '#0f8fa8', '#1d4ed8', '#0d9488', '#1e78c8', '#155e75', '#1e3a5f'];
 
@@ -279,10 +271,10 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   }
 
   function qualityIcon(tier) {
-    if (tier === 'excellent' || tier === 'good') return '✓';
-    if (tier === 'caution') return '!';
-    if (tier === 'low') return '✕';
-    return '?';
+    if (tier === 'excellent' || tier === 'good') return 'status-ok';
+    if (tier === 'caution') return 'status-warning';
+    if (tier === 'low') return 'status-bad';
+    return 'status-unknown';
   }
 
   // Tingkat mutu selalu memakai warna status yang sama: badge, batang skor, dan grafik (lihat DESIGN.md)
@@ -293,7 +285,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     const tier = v.tier || 'unknown';
     const label = v.label || 'Belum Ada Skor';
     const score = typeof v.score === 'number' ? ` · ${v.score}` : '';
-    return `<span class="badge ${TIER_BADGE[tier] || 'badge-neutral'}" ${clickable ? `data-verify-q="${escapeHtml(v.issn || v.name || '')}"` : ''}>${qualityIcon(tier)} ${escapeHtml(label)}${score}</span>`;
+    return `<span class="badge ${TIER_BADGE[tier] || 'badge-neutral'}" ${clickable ? `data-verify-q="${escapeHtml(v.issn || v.name || '')}"` : ''}>${icon(qualityIcon(tier), 'icon-sm')} ${escapeHtml(label)}${score}</span>`;
   }
 
   function sintaBadge(sinta) {
@@ -325,7 +317,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   function retractionBox(retraction) {
     const info = RETRACTION[retraction?.status];
     if (!info) return '';
-    const notice = retraction.notice ? ` <a href="https://doi.org/${encodeURI(retraction.notice)}" target="_blank" rel="noopener">Baca pemberitahuannya ↗</a>` : '';
+    const notice = retraction.notice ? ` <a href="https://doi.org/${encodeURI(retraction.notice)}" target="_blank" rel="noopener">Baca pemberitahuannya ${icon('external', 'icon-sm')}</a>` : '';
     return `<div class="retraction-box is-${retraction.status}" role="note">
       <strong>${info.title}${retraction.date ? ` pada ${formatDate(retraction.date)}` : ''}.</strong>
       <span>${info.advice}${notice}</span>
@@ -684,7 +676,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     refs.selectedJournalsList.innerHTML = state.selectedJournals
       .map(
         (j, idx) =>
-          `<span class="journal-chip">${escapeHtml(j.name)}<button type="button" data-rm="${idx}">×</button></span>`
+          `<span class="journal-chip">${escapeHtml(j.name)}<button type="button" data-rm="${idx}" aria-label="Hapus jurnal">${icon('close', 'icon-sm')}</button></span>`
       )
       .join('');
     refs.selectedJournalsList.querySelectorAll('button[data-rm]').forEach((b) =>
@@ -783,7 +775,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       .map(
         (f) => `
         <button type="button" class="field-card${state.activeField?.id === f.id ? ' active' : ''}" data-fid="${escapeHtml(f.id)}">
-          <span class="field-icon">${ICONS[f.icon] || ICONS.book}</span>
+          <span class="field-icon">${icon(f.icon || 'book', 'icon-lg')}</span>
           <span class="field-info"><strong>${escapeHtml(f.name)}</strong><span>${escapeHtml(f.subtitle)}</span></span>
         </button>`
       )
@@ -837,17 +829,17 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   function renderActiveChips() {
     const chips = [];
     state.selectedJournals.forEach((j, idx) =>
-      chips.push(`<span class="active-chip">Jurnal: ${escapeHtml(j.name)} <button type="button" data-rmj="${idx}">×</button></span>`)
+      chips.push(`<span class="active-chip">Jurnal: ${escapeHtml(j.name)} <button type="button" data-rmj="${idx}" aria-label="Hapus filter jurnal">${icon('close', 'icon-sm')}</button></span>`)
     );
     if (state.activeField) {
-      chips.push(`<span class="active-chip">Bidang: ${escapeHtml(state.activeField.name)} <button type="button" data-rmf="1">×</button></span>`);
+      chips.push(`<span class="active-chip">Bidang: ${escapeHtml(state.activeField.name)} <button type="button" data-rmf="1" aria-label="Hapus filter bidang">${icon('close', 'icon-sm')}</button></span>`);
     }
     const sinta = selectedSinta();
     if (sinta.length) {
-      chips.push(`<span class="active-chip">SINTA ${sinta.join(', ')} <button type="button" data-rms="1" aria-label="Hapus filter SINTA">×</button></span>`);
+      chips.push(`<span class="active-chip">SINTA ${sinta.join(', ')} <button type="button" data-rms="1" aria-label="Hapus filter SINTA">${icon('close', 'icon-sm')}</button></span>`);
     }
     if (state.tierFilter) {
-      chips.push(`<span class="active-chip">Kualitas: ${escapeHtml(state.tierFilter)} <button type="button" data-rmt="1">×</button></span>`);
+      chips.push(`<span class="active-chip">Kualitas: ${escapeHtml(state.tierFilter)} <button type="button" data-rmt="1" aria-label="Hapus filter kualitas">${icon('close', 'icon-sm')}</button></span>`);
     }
     refs.activeChipsRow.innerHTML = chips.join('');
     refs.activeChipsRow.hidden = chips.length === 0;
@@ -1278,10 +1270,10 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
               <div class="ac-right">
                 <span class="cite-stat">Sitasi: <strong>${typeof item.citations === 'number' ? item.citations.toLocaleString('id-ID') : '—'}</strong></span>
                 <button type="button" class="round-icon-btn${isCompared(item.id) ? ' active' : ''}" data-cmp="${idx}" title="Bandingkan">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg>
+                  ${icon('compare')}
                 </button>
                 <button type="button" class="round-icon-btn${isSaved ? ' active' : ''}" data-save="${idx}" title="Simpan">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+                  ${icon(isSaved ? 'bookmark-filled' : 'bookmark')}
                 </button>
               </div>
             </div>
@@ -1289,20 +1281,20 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
               <div class="reasons-row">
                 ${reasons
                   .map(
-                    (r) => `<span class="reason-item"><span class="reason-dot"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><polyline points="20 6 9 17 4 12"/></svg></span><span>${escapeHtml(r)}</span></span>`
+                    (r) => `<span class="reason-item">${icon('status-ok', 'reason-icon')}<span>${escapeHtml(r)}</span></span>`
                   )
                   .join('')}
               </div>
               <div class="ac-bottom-actions">
                 <button type="button" class="btn btn-secondary" data-cite-open="${idx}" title="Kutip artikel ini">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.6 5.4C6.2 6.6 4 9.7 4 13.4V19h6.6v-6.6H7.4c.1-2 1.3-3.4 3.3-4.1L9.6 5.4Zm10 0c-3.4 1.2-5.6 4.3-5.6 8V19H20v-6.6h-3.4c.1-2 1.3-3.4 3.3-4.1l-.3-2.9Z"/></svg>
+                  ${icon('quote', 'icon-sm')}
                   Kutip
                 </button>
                 <button type="button" class="btn btn-secondary" data-preview="${idx}" title="Baca artikel di sini">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  ${icon('eye', 'icon-sm')}
                   Preview
                 </button>
-                <button type="button" class="btn btn-primary" data-open="${idx}">Lihat detail →</button>
+                <button type="button" class="btn btn-primary" data-open="${idx}">Lihat detail ${icon('arrow-right', 'icon-sm')}</button>
               </div>
             </div>
           </article>`;
@@ -1562,8 +1554,8 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   }
 
   function verifyListHtml(v) {
-    const row = (kind, icon, text) => `<li class="${kind}"><span aria-hidden="true">${icon}</span><span>${escapeHtml(text)}</span></li>`;
-    return `<ul class="verify-list">${(v.checks || []).map((c) => row('ok', '✓', c)).join('')}${(v.warnings || []).map((w) => row('warn', '!', w)).join('')}</ul>`;
+    const row = (kind, name, text) => `<li class="${kind}">${icon(name)}<span>${escapeHtml(text)}</span></li>`;
+    return `<ul class="verify-list">${(v.checks || []).map((c) => row('ok', 'status-ok', c)).join('')}${(v.warnings || []).map((w) => row('warn', 'status-warning', w)).join('')}</ul>`;
   }
 
   function renderDrawerAuthors(authors, expanded = false) {
@@ -1604,7 +1596,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
 
     const doiHref = a.doi ? `https://doi.org/${encodeURIComponent(a.doi)}` : safeHref(a.url);
     const pdfHref = safeHref(a.pdfUrl);
-    refs.drawerActions.innerHTML = `<button type="button" class="btn btn-primary btn-lg">Preview artikel</button>${doiHref ? `<a class="btn btn-tonal btn-lg" href="${doiHref}" target="_blank" rel="noopener">${a.doi ? 'Buka DOI' : 'Buka artikel'} ↗</a>` : ''}${pdfHref ? `<a class="btn btn-tonal btn-lg" href="${pdfHref}" target="_blank" rel="noopener">Unduh PDF ↗</a>` : ''}`;
+    refs.drawerActions.innerHTML = `<button type="button" class="btn btn-primary btn-lg">Preview artikel</button>${doiHref ? `<a class="btn btn-tonal btn-lg" href="${doiHref}" target="_blank" rel="noopener">${a.doi ? 'Buka DOI' : 'Buka artikel'} ${icon('external', 'icon-sm')}</a>` : ''}${pdfHref ? `<a class="btn btn-tonal btn-lg" href="${pdfHref}" target="_blank" rel="noopener">Unduh PDF ${icon('external', 'icon-sm')}</a>` : ''}`;
 
     refs.drawerActions.querySelector('button').addEventListener('click', () => openPreview(a));
     showGarudaLink(a);
@@ -1638,7 +1630,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
          ${verifyListHtml(v)}`
       : '<span class="f-hint">Skor belum tersedia karena jurnal ini tidak ditemukan di OpenAlex.</span>';
 
-    refs.drawerReasons.innerHTML = (a.matchReasons || ['Cocok pencarian']).map((r) => `<span class="reason-item"><span class="reason-dot">✓</span><span>${escapeHtml(r)}</span></span>`).join('');
+    refs.drawerReasons.innerHTML = (a.matchReasons || ['Cocok pencarian']).map((r) => `<span class="reason-item">${icon('status-ok', 'reason-icon')}<span>${escapeHtml(r)}</span></span>`).join('');
     refs.drawerAbstract.innerHTML = a.abstract ? highlight(a.abstract, searchedText()) : '<em>Abstrak tidak tersedia.</em>';
     if (a.keywords?.length) {
       refs.drawerKeywords.innerHTML = a.keywords.map((k) => `<span class="badge badge-neutral">${escapeHtml(k)}</span>`).join('');
@@ -1661,7 +1653,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
 
   // --- Tautan Garuda ---
   async function showGarudaLink(a) {
-    const add = (url) => refs.drawerActions.insertAdjacentHTML('beforeend', `<a class="btn btn-tonal btn-lg" href="${escapeHtml(url)}" target="_blank" rel="noopener">Lihat di GARUDA ↗</a>`);
+    const add = (url) => refs.drawerActions.insertAdjacentHTML('beforeend', `<a class="btn btn-tonal btn-lg" href="${escapeHtml(url)}" target="_blank" rel="noopener">Lihat di GARUDA ${icon('external', 'icon-sm')}</a>`);
     const known = a.garudaUrl ?? (/^garuda:\d+$/.test(a.id) ? `https://garuda.kemdiktisaintek.go.id/documents/detail/${a.id.slice(7)}` : undefined);
     if (known !== undefined) return safeHref(known) && add(known);
     try {
@@ -1824,7 +1816,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       const title = escapeHtml(r.title || r.text || r.doi);
       return `<li class="lookup-item" ${i >= REFERENCES_SHOWN ? 'hidden' : ''}>
         ${r.doi ? `<button type="button" class="lookup-title" data-ref="${i}">${title}</button>` : `<span class="lookup-title is-plain">${title}</span>`}
-        <span class="f-hint">${escapeHtml([r.authors, r.year, r.journal].filter(Boolean).join(' · '))}${r.doi ? ` <a href="https://doi.org/${encodeURI(r.doi)}" target="_blank" rel="noopener">DOI ↗</a>` : ''}</span>
+        <span class="f-hint">${escapeHtml([r.authors, r.year, r.journal].filter(Boolean).join(' · '))}${r.doi ? ` <a href="https://doi.org/${encodeURI(r.doi)}" target="_blank" rel="noopener">DOI ${icon('external', 'icon-sm')}</a>` : ''}</span>
         ${r.retraction ? `<span class="lookup-badges">${retractionBadge(r.retraction, { withCorrections: true })}</span>` : ''}
       </li>`;
     };
@@ -2547,7 +2539,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
             ${miniStat('i10-index', formatNumber(p.stats?.i10Index))}
             ${miniStat('Total karya', formatNumber(p.stats?.worksCount || 0))}
           </div>
-          <p class="vr-sinta">${p.sinta ? `<strong>${sintaText(p.sinta)}.</strong> Sumber: <a href="${escapeHtml(p.sinta.decree.url)}" target="_blank" rel="noopener">${escapeHtml(p.sinta.decree.name)} ↗</a>` : 'Tidak ditemukan di SK akreditasi SINTA 2022–2025.'}</p>
+          <p class="vr-sinta">${p.sinta ? `<strong>${sintaText(p.sinta)}.</strong> Sumber: <a href="${escapeHtml(p.sinta.decree.url)}" target="_blank" rel="noopener">${escapeHtml(p.sinta.decree.name)} ${icon('external', 'icon-sm')}</a>` : 'Tidak ditemukan di SK akreditasi SINTA 2022–2025.'}</p>
           ${verifyListHtml(p)}
         </div>`;
       const pick = el('vrPickBtn');

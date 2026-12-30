@@ -50,6 +50,12 @@
     </div>
 
     <section class="panel-card">
+      <h2 class="panel-title">Ikon</h2>
+      <p class="f-hint">Solar Icons oleh 480 Design, CC BY 4.0. Garis untuk menu dan tindakan, isi untuk keadaan aktif dan status.</p>
+      <div id="dsIcons" class="ds-icons"></div>
+    </section>
+
+    <section class="panel-card">
       <h2 class="panel-title">Tombol</h2>
       <p class="f-hint">Satu tombol utama per area. Dalam satu baris, semua tombol memakai ukuran yang sama.</p>
       <div class="ds-row">
@@ -63,12 +69,12 @@
       <div class="ds-row">
         <button type="button" class="btn btn-primary btn-lg">Preview artikel</button>
         <button type="button" class="btn btn-secondary btn-lg">Batal</button>
-        <button type="button" class="btn btn-tonal btn-lg">Buka DOI ↗</button>
+        <button type="button" class="btn btn-tonal btn-lg">Buka DOI <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#external"></use></svg></button>
         <button type="button" class="btn btn-danger btn-lg">Hapus akun</button>
         <button type="button" class="round-icon-btn" aria-label="Simpan">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#bookmark"></use></svg>
         </button>
-        <button type="button" class="circle-close" aria-label="Tutup">×</button>
+        <button type="button" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
       </div>
     </section>
 
@@ -76,10 +82,10 @@
       <h2 class="panel-title">Badge</h2>
       <p class="f-hint">Warna mengikuti arti. Tingkat mutu yang sama selalu berwarna sama di badge, batang skor, dan grafik.</p>
       <div class="ds-row">
-        <span class="badge badge-success">✓ Sangat Baik · 95</span>
-        <span class="badge badge-info">✓ Baik · 76</span>
-        <span class="badge badge-warning">! Perlu Dicek · 49</span>
-        <span class="badge badge-danger">✕ Kurang Bagus · 22</span>
+        <span class="badge badge-success"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg> Sangat Baik · 95</span>
+        <span class="badge badge-info"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg> Baik · 76</span>
+        <span class="badge badge-warning"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#status-warning"></use></svg> Perlu Dicek · 49</span>
+        <span class="badge badge-danger"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#status-bad"></use></svg> Kurang Bagus · 22</span>
         <span class="badge badge-neutral">2024</span>
         <span class="badge badge-aqua">SINTA 2</span>
         <span class="badge badge-expired">SINTA 2</span>
@@ -98,7 +104,7 @@
                 <h3 class="ac-title">Pengaruh <mark>pola asuh</mark> orang tua terhadap perkembangan anak usia dini</h3>
                 <span class="badge badge-neutral">2025</span>
                 <span class="badge badge-aqua">SINTA 2</span>
-                <span class="badge badge-success">✓ Sangat Baik · 88</span>
+                <span class="badge badge-success"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg> Sangat Baik · 88</span>
               </div>
               <span class="ac-sub">Nama Jurnal · ISSN 0000-0000 · Penulis Satu, Penulis Dua</span>
             </div>
@@ -106,13 +112,13 @@
         </div>
         <div class="ac-bottom">
           <div class="reasons-row">
-            <span class="reason-item"><span class="reason-dot">✓</span>Frasa persis di judul</span>
-            <span class="reason-item"><span class="reason-dot">✓</span>Open Access (PDF)</span>
+            <span class="reason-item"><svg class="icon reason-icon" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg>Frasa persis di judul</span>
+            <span class="reason-item"><svg class="icon reason-icon" aria-hidden="true"><use href="/icons.svg#status-ok"></use></svg>Open Access (PDF)</span>
           </div>
           <div class="ac-bottom-actions">
             <button type="button" class="btn btn-secondary">Kutip</button>
             <button type="button" class="btn btn-secondary">Preview</button>
-            <button type="button" class="btn btn-primary">Lihat detail →</button>
+            <button type="button" class="btn btn-primary">Lihat detail <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#arrow-right"></use></svg></button>
           </div>
         </div>
       </article>
@@ -148,7 +154,7 @@
         <div class="ds-row">
           <button type="button" class="profile-chip">
             <span class="profile-avatar">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#user"></use></svg>
               <span class="sync-dot"></span>
             </span>
             <span class="profile-meta"><strong>nama.anda</strong><span>250 token</span></span>

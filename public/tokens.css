@@ -112,6 +112,11 @@
   --control-sm: 32px; /* Tombol di dalam kartu dan baris alat */
   --control-lg: 40px; /* Input dan tombol utama di drawer atau modal */
 
+  /* Ukuran ikon */
+  --icon-sm: 14px; /* Di dalam tombol, badge, dan tautan teks */
+  --icon-md: 18px; /* Tombol ikon */
+  --icon-lg: 20px; /* Menu samping dan kartu angka */
+
   /* Urutan lapisan */
   --z-popover: 40;
   --z-scrim: 60;

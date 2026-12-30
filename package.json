@@ -8,6 +8,7 @@
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server.js",
     "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch server.js",
     "reset-password": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/reset-password.js",
+    "icons": "node scripts/icons.js",
     "check:design": "node scripts/check-design.js",
     "tokens": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/tokens.js",
     "build": "node scripts/build.js"

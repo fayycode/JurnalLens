@@ -42,6 +42,24 @@ a:hover {
   display: none !important;
 }
 
+/* Ikon Solar dari icons.svg, warnanya mengikuti teks */
+.icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+  vertical-align: -0.2em;
+}
+
+.icon-sm {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+.icon-lg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
 /* Tombol: .btn + satu varian. Kecil (32px, pil) di kartu dan baris alat, .btn-lg (40px) di drawer, modal, dan formulir */
 .btn {
   height: var(--control-sm);
@@ -452,7 +470,6 @@ a:hover {
 
 .search-pill-icon {
   color: var(--ink-muted);
-  flex-shrink: 0;
 }
 
 .search-pill input {
@@ -652,7 +669,6 @@ a:hover {
   border: none;
   background: transparent;
   color: inherit;
-  font-size: var(--text-18);
   cursor: pointer;
 }
 
@@ -945,9 +961,7 @@ a:hover {
   border: none;
   background: transparent;
   color: var(--ink-muted);
-  font-size: var(--text-15);
   cursor: pointer;
-  letter-spacing: 1px;
 }
 
 .quality-bars {
@@ -1227,8 +1241,7 @@ a:hover {
   color: inherit;
   cursor: pointer;
   padding: 0;
-  font-size: var(--text-14);
-  line-height: 1;
+  display: grid;
 }
 
 /* Article Cards */
@@ -1421,14 +1434,8 @@ html[data-theme='dark'] .j-thumb[data-kind='loading'] {
   color: var(--ink-secondary);
 }
 
-.reason-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--success);
-  color: var(--on-accent);
-  display: grid;
-  place-items: center;
+.reason-icon {
+  color: var(--success);
 }
 
 .ac-bottom-actions {
@@ -1570,8 +1577,6 @@ mark {
   place-items: center;
   flex-shrink: 0;
   padding: 0;
-  font-size: var(--text-18);
-  line-height: 1;
   cursor: pointer;
 }
 
@@ -1707,7 +1712,7 @@ mark {
   color: inherit;
   cursor: pointer;
   padding: 0;
-  font-size: var(--text-13);
+  display: grid;
 }
 
 .chip-input-row {
@@ -1980,15 +1985,13 @@ mark {
   font-size: var(--text-13);
 }
 
-#detailDrawer .reason-dot {
-  flex-shrink: 0;
-  font-size: var(--text-11);
-}
-
 .text-link {
   border: none;
   background: transparent;
   color: var(--aqua-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
   font-size: var(--text-12);
   font-weight: 600;
   cursor: pointer;
@@ -2105,13 +2108,8 @@ mark {
 
 .verify-list li {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-columns: var(--icon-md) minmax(0, 1fr);
   gap: var(--space-8);
-}
-
-.verify-list li > :first-child {
-  font-weight: 700;
-  text-align: center;
 }
 
 .verify-list li.ok > :first-child { color: var(--success); }

@@ -1,6 +1,6 @@
 /*
  * Penjaga design system. Gagal bila ada warna, ukuran huruf, jarak, sudut, bayangan, atau lapisan yang ditulis
- * langsung di luar public/tokens.css, bila sebuah token tidak ada, atau bila kontras teksnya kurang.
+ * langsung di luar public/tokens.css, bila sebuah token atau ikon tidak ada, atau bila kontras teksnya kurang.
  * Pengecualian yang disengaja: tulis /* ds-izin: alasan *\/ di baris yang sama.
  */
 import fs from 'node:fs';
@@ -47,12 +47,18 @@ function checkStyles(file, css) {
   });
 }
 
+const icons = new Set([...read('icons.svg').matchAll(/<symbol id="([\w-]+)"/g)].map((m) => m[1]));
+
 /** Di JavaScript dan HTML, style="" hanya untuk nilai yang dihitung, seperti lebar batang. */
 function checkMarkup(file, text) {
   text.split('\n').forEach((line, i) => {
     for (const [, style] of line.matchAll(/style="([^"]*)"/g)) {
       if (!style.includes('${')) report(file, i + 1, `style="${style}" sebaiknya jadi kelas di styles.css`);
     }
+    for (const [, name] of line.matchAll(/(?:icons\.svg#|\bicon\(')([\w-]+)/g)) {
+      if (!icons.has(name)) report(file, i + 1, `ikon "${name}" tidak ada di icons.svg, tambahkan di scripts/icons.js`);
+    }
+    if (/<svg[^>]*viewBox="0 0 24 24"/.test(line)) report(file, i + 1, 'ikon digambar langsung, pakai icons.svg');
     for (const [, classes] of line.matchAll(/class="([^"]*)"/g)) {
       const list = classes.split(/\s+/);
       if (list.includes('btn') && !/btn-(primary|secondary|tonal|danger|on-hero)/.test(classes)) report(file, i + 1, 'tombol .btn tanpa varian');

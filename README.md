@@ -207,6 +207,8 @@ Aturan tampilan ada di [DESIGN.md](DESIGN.md), dan contoh hidupnya di `/design.h
 npm run check:design
 ```
 
+Ikon memakai [Solar Icons](https://icon-sets.iconify.design/solar/) oleh 480 Design, lisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Daftarnya ada di `scripts/icons.js`; setelah mengubahnya, jalankan `npm run icons`.
+
 ## Endpoint API
 
 | Endpoint | Keterangan |

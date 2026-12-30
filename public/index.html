@@ -21,89 +21,54 @@
         <div class="sidebar-top">
           <div class="brand">
             <div class="brand-hex" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-              </svg>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#logo"></use></svg>
             </div>
             <span class="brand-name">JurnalLens</span>
           </div>
           <button type="button" id="openFilterDrawerBtn2" class="sidebar-collapse-btn" title="Buka Filter Lanjutan" aria-label="Buka Filter Lanjutan">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="18" height="18" x="3" y="3" rx="3" />
-              <path d="M9 3v18" />
-            </svg>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#filter"></use></svg>
           </button>
         </div>
 
         <nav class="nav-list" aria-label="Menu utama">
           <button type="button" class="nav-item active" data-nav="dashboard">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect width="7" height="7" x="3" y="3" rx="1.5" />
-              <rect width="7" height="7" x="14" y="3" rx="1.5" />
-              <rect width="7" height="7" x="14" y="14" rx="1.5" />
-              <rect width="7" height="7" x="3" y="14" rx="1.5" />
-            </svg>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#dashboard"></use></svg>
             <span>Dashboard</span>
           </button>
           <button type="button" class="nav-item" data-nav="results">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <path d="M14 2v6h6" />
-              <path d="M16 13H8M16 17H8M10 9H8" />
-            </svg>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#article"></use></svg>
             <span>Hasil Artikel</span>
           </button>
           <button type="button" class="nav-item" data-nav="verify">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#verify"></use></svg>
             <span>Verifikasi Jurnal</span>
           </button>
           <button type="button" class="nav-item" data-nav="fields">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2 2 7l10 5 10-5-10-5Z" />
-              <path d="m2 17 10 5 10-5" />
-              <path d="m2 12 10 5 10-5" />
-            </svg>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#fields"></use></svg>
             <span>Bidang Ilmu</span>
           </button>
           <button type="button" class="nav-item" data-nav="journals">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="8" r="6" />
-              <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
-            </svg>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#journals"></use></svg>
             <span>Jurnal Teratas</span>
           </button>
           <button type="button" class="nav-item" data-nav="saved">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
-            </svg>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#bookmark"></use></svg>
             <span>Tersimpan</span>
             <span id="navSavedCount" class="nav-badge" hidden>0</span>
           </button>
           <button type="button" class="nav-item" data-nav="history">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </svg>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#history"></use></svg>
             <span>Riwayat</span>
           </button>
         </nav>
 
         <div class="sidebar-bottom">
           <button type="button" id="sidebarSettingsBtn" class="bottom-link">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#settings"></use></svg>
             <span>Pengaturan Filter</span>
           </button>
           <button type="button" id="resetAllBtn" class="bottom-link">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#reset"></use></svg>
             <span>Reset Pencarian</span>
           </button>
         </div>
@@ -116,7 +81,7 @@
       <header class="topbar">
         <div class="topbar-title-wrap">
           <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+            <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#menu"></use></svg>
           </button>
           <div>
             <h1 id="pageTitle" class="page-title">Dashboard</h1>
@@ -126,10 +91,7 @@
 
         <div class="topbar-search">
           <form id="topSearchForm" class="search-pill" autocomplete="off">
-            <svg class="search-pill-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
+            <svg class="icon search-pill-icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg>
             <input
               type="text"
               id="keywordInput"
@@ -140,50 +102,28 @@
             <button type="button" id="stopBtn" class="btn btn-danger" hidden>Stop</button>
           </form>
           <button type="button" id="openFilterBtn" class="circle-surface-btn" title="Filter lanjutan &amp; jurnal spesifik" aria-label="Filter lanjutan">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="4" x2="4" y1="21" y2="14" />
-              <line x1="4" x2="4" y1="10" y2="3" />
-              <line x1="12" x2="12" y1="21" y2="12" />
-              <line x1="12" x2="12" y1="8" y2="3" />
-              <line x1="20" x2="20" y1="21" y2="16" />
-              <line x1="20" x2="20" y1="12" y2="3" />
-              <line x1="2" x2="6" y1="14" y2="14" />
-              <line x1="10" x2="14" y1="8" y2="8" />
-              <line x1="18" x2="22" y1="16" y2="16" />
-            </svg>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#filter"></use></svg>
           </button>
         </div>
 
         <div class="topbar-right">
           <div class="theme-switch" role="group" aria-label="Tema tampilan">
             <button type="button" class="theme-btn active" data-theme-set="light" title="Mode terang" aria-label="Mode terang">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-              </svg>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#sun"></use></svg>
             </button>
             <button type="button" class="theme-btn" data-theme-set="dark" title="Mode gelap" aria-label="Mode gelap">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-              </svg>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#moon"></use></svg>
             </button>
           </div>
 
           <button type="button" id="openCompareBtn" class="circle-surface-btn" title="Bandingkan artikel" aria-label="Bandingkan artikel">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
-              <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" />
-              <path d="M7 21h10" /><path d="M12 3v18" />
-            </svg>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#compare"></use></svg>
             <span id="compareBadge" class="float-badge" hidden>0</span>
           </button>
 
           <button type="button" id="accountBtn" class="profile-chip" aria-label="Masuk ke akun">
             <span class="profile-avatar">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21a8 8 0 0 1 16 0" />
-              </svg>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#user"></use></svg>
               <span id="accountDot" class="sync-dot" hidden></span>
             </span>
             <span class="profile-meta">
@@ -207,7 +147,7 @@
         </div>
         <div id="errorBar" class="inline-banner banner-error" hidden>
           <span id="errorText"></span>
-          <button type="button" id="closeErrorBtn" class="banner-close" aria-label="Tutup">×</button>
+          <button type="button" id="closeErrorBtn" class="banner-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
         </div>
         <div id="noteBar" class="inline-banner banner-note" hidden>
           <span id="noteText"></span>
@@ -254,7 +194,7 @@
           <div class="kpi-card">
             <div class="kpi-head">
               <span class="kpi-icon icon-cyan">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#stat-article"></use></svg>
               </span>
               <span class="badge badge-aqua" id="kpiTotalPill">Relevan</span>
             </div>
@@ -265,7 +205,7 @@
           <div class="kpi-card">
             <div class="kpi-head">
               <span class="kpi-icon icon-ocean">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#stat-verified"></use></svg>
               </span>
               <span class="badge badge-info">Kualitas ≥60</span>
             </div>
@@ -276,7 +216,7 @@
           <div class="kpi-card">
             <div class="kpi-head">
               <span class="kpi-icon icon-ink">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#stat-fresh"></use></svg>
               </span>
               <span class="badge badge-success" id="kpiFreshPill">≥2022</span>
             </div>
@@ -287,7 +227,7 @@
           <div class="kpi-card">
             <div class="kpi-head">
               <span class="kpi-icon icon-teal">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 11v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3a4 4 0 0 0 4-4V6a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1-2 2h-7"/></svg>
+                <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#stat-open"></use></svg>
               </span>
               <span class="badge badge-aqua">PDF Gratis</span>
             </div>
@@ -323,7 +263,7 @@
                   <span class="badge badge-aqua" id="distVerifiedLabel">Skor rata²</span>
                 </div>
               </div>
-              <button type="button" id="distVerifyLink" class="dots-btn" title="Buka Verifikasi Jurnal">•••</button>
+              <button type="button" id="distVerifyLink" class="dots-btn" title="Buka Verifikasi Jurnal" aria-label="Buka Verifikasi Jurnal"><svg class="icon" aria-hidden="true"><use href="/icons.svg#more"></use></svg></button>
             </div>
             <p class="dist-meta" id="distMeta">Klik kategori untuk memfilter hasil</p>
             <div id="qualityBars" class="quality-bars"></div>
@@ -347,7 +287,7 @@
               <option value="citations">Urut: Sitasi tertinggi</option>
             </select>
             <div class="export-wrap">
-              <button type="button" id="exportBtn" class="btn btn-tonal">Export ↓</button>
+              <button type="button" id="exportBtn" class="btn btn-tonal">Export <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#download"></use></svg></button>
               <div id="exportMenu" class="export-menu" hidden>
                 <button type="button" data-export="csv"><strong>CSV (.csv)</strong><span>Excel / Google Sheets</span></button>
                 <button type="button" data-export="json"><strong>JSON (.json)</strong><span>Metadata lengkap</span></button>
@@ -417,7 +357,7 @@
         <h2 class="drawer-heading">Filter Lanjutan</h2>
         <span class="panel-sub">Presisi jurnal, tahun, sitasi &amp; kualitas</span>
       </div>
-      <button type="button" id="closeFilterBtn" class="circle-close" aria-label="Tutup">×</button>
+      <button type="button" id="closeFilterBtn" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
     </div>
     <div class="drawer-body">
       <div class="f-group">
@@ -433,7 +373,7 @@
           <div class="chip-input-row">
             <input type="text" id="journalInput" class="chip-input" placeholder="Ketik nama jurnal atau ISSN…" />
             <span class="chip-spinner" id="journalSpinner" hidden></span>
-            <button type="button" id="journalChevronBtn" class="chip-chevron" aria-label="Daftar jurnal">▾</button>
+            <button type="button" id="journalChevronBtn" class="chip-chevron" aria-label="Daftar jurnal"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#chevron-down"></use></svg></button>
           </div>
           <div id="journalDropdown" class="ac-dropdown" hidden></div>
         </div>
@@ -521,9 +461,9 @@
   <!-- Article Detail Drawer -->
   <aside id="detailDrawer" class="drawer" hidden aria-label="Detail artikel">
     <div class="drawer-head">
-      <button type="button" id="detailBackBtn" class="text-link" hidden>← Kembali</button>
+      <button type="button" id="detailBackBtn" class="text-link" hidden><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#arrow-left"></use></svg> Kembali</button>
       <div id="drawerBadges" class="drawer-badges"></div>
-      <button type="button" id="closeDetailBtn" class="circle-close" aria-label="Tutup">×</button>
+      <button type="button" id="closeDetailBtn" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
     </div>
     <div class="drawer-body">
       <header class="drawer-article-head">
@@ -541,7 +481,7 @@
       <section class="drawer-section">
         <div class="drawer-section-head">
           <h3>Kualitas jurnal</h3>
-          <button type="button" id="inspectJournalBtn" class="text-link">Cek lengkap →</button>
+          <button type="button" id="inspectJournalBtn" class="text-link">Cek lengkap <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#arrow-right"></use></svg></button>
         </div>
         <div id="drawerVerifyBox" class="verify-box"></div>
       </section>
@@ -612,7 +552,7 @@
   <aside id="savedDrawer" class="drawer drawer-sm" hidden aria-label="Artikel tersimpan">
     <div class="drawer-head">
       <h2 class="drawer-heading">Artikel Tersimpan</h2>
-      <button type="button" id="closeSavedBtn" class="circle-close" aria-label="Tutup">×</button>
+      <button type="button" id="closeSavedBtn" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
     </div>
     <div class="drawer-body">
       <div id="savedInvite" class="invite-box">
@@ -638,7 +578,7 @@
   <aside id="historyDrawer" class="drawer drawer-sm" hidden aria-label="Riwayat pencarian">
     <div class="drawer-head">
       <h2 class="drawer-heading">Riwayat Pencarian</h2>
-      <button type="button" id="closeHistoryBtn" class="circle-close" aria-label="Tutup">×</button>
+      <button type="button" id="closeHistoryBtn" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
     </div>
     <div class="drawer-body">
       <div id="historyList" class="saved-list"></div>
@@ -650,7 +590,7 @@
   <div id="accountModal" class="modal modal-account" hidden role="dialog" aria-modal="true" aria-labelledby="accountHeading">
     <div class="drawer-head">
       <h2 id="accountHeading" class="drawer-heading">Akun</h2>
-      <button type="button" id="closeAccountBtn" class="circle-close" aria-label="Tutup">×</button>
+      <button type="button" id="closeAccountBtn" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
     </div>
     <div class="modal-body" id="accountBody"></div>
   </div>
@@ -659,7 +599,7 @@
   <div id="compareModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Perbandingan artikel">
     <div class="drawer-head">
       <h2 class="drawer-heading">Perbandingan Artikel</h2>
-      <button type="button" id="closeCompareBtn" class="circle-close" aria-label="Tutup">×</button>
+      <button type="button" id="closeCompareBtn" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
     </div>
     <div class="modal-body" id="compareBody"></div>
   </div>
@@ -671,7 +611,7 @@
         <h2 class="drawer-heading">Verifikasi &amp; Kualitas Jurnal</h2>
         <span class="panel-sub">Cek metrik OpenAlex, direktori DOAJ, dan peringkat SINTA</span>
       </div>
-      <button type="button" id="closeVerifyBtn" class="circle-close" aria-label="Tutup">×</button>
+      <button type="button" id="closeVerifyBtn" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
     </div>
     <div class="modal-body">
       <form id="verifyForm" class="verify-search-row" autocomplete="off">
@@ -691,7 +631,7 @@
         <h2 id="previewTitle"></h2>
         <span id="previewSub"></span>
       </div>
-      <button type="button" id="closePreviewBtn" class="circle-close" aria-label="Tutup">×</button>
+      <button type="button" id="closePreviewBtn" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
     </div>
     <div id="previewRetraction"></div>
     <div id="previewToolbar" class="preview-toolbar" hidden>
@@ -707,7 +647,7 @@
     <div class="preview-footer">
       <button type="button" id="previewCiteBtn" class="btn btn-secondary">Kutip</button>
       <button type="button" id="previewDetailBtn" class="btn btn-secondary">Lihat detail</button>
-      <a id="previewOpenLink" class="btn btn-primary" target="_blank" rel="noopener">Buka di situs asal ↗</a>
+      <a id="previewOpenLink" class="btn btn-primary" target="_blank" rel="noopener">Buka di situs asal <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#external"></use></svg></a>
     </div>
   </div>
 
@@ -718,7 +658,7 @@
         <h2 class="drawer-heading">Kutip Artikel</h2>
         <span class="panel-sub">Pilih gaya pengutipan, lalu salin atau unduh file sitasi</span>
       </div>
-      <button type="button" id="closeCiteBtn" class="circle-close" aria-label="Tutup">×</button>
+      <button type="button" id="closeCiteBtn" class="circle-close" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"></use></svg></button>
     </div>
     <div class="modal-body cite-modal-body">
       <div id="citeArticle" class="cite-article"></div>
