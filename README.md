@@ -13,15 +13,25 @@
 - **Kutipan jurnal** — tombol **Kutip** pada setiap kartu membuka modal sitasi dengan 7 gaya: **APA 7, MLA 9, Chicago, Harvard, IEEE, BibTeX, RIS**. Sitasi bisa disalin atau diunduh sebagai `.txt`, `.bib`, atau `.ris`.
 - **Preview artikel** — baca PDF langsung di aplikasi (pdf.js) untuk artikel yang terbuka untuk umum; bila PDF tidak bisa diambil, yang tampil abstraknya.
 - **Detail artikel** — abstrak, kata kunci, alasan cocok, verifikasi jurnal, dan panel kutipan.
-- **Simpan & bandingkan** — simpan artikel ke koleksi lokal dan bandingkan hingga 4 artikel.
+- **Peringkat SINTA** — badge dan filter SINTA 1–6 untuk 14.632 jurnal, diambil dari SK akreditasi 2022–2025. Peringkat yang masa berlakunya sudah lewat ditandai garis putus-putus.
+- **Label artikel ditarik** — artikel yang ditarik, diragukan, atau dikoreksi ditandai berdasarkan data Retraction Watch, lengkap dengan alasan dan tautan pemberitahuannya.
+- **Pencarian dua bahasa** — keyword Indonesia ikut dicari dalam bahasa Inggris, dan sebaliknya. Bisa dimatikan di filter.
+- **Tautan GARUDA** — buka halaman artikel di GARUDA dari detail artikel.
+- **Paper serupa & daftar referensi** — di detail artikel, lengkap dengan mutu jurnalnya.
+- **Rangkuman AI** — inti, metode, temuan, dan keterbatasan artikel dari PDF atau abstraknya, memakai Claude (opsional, berbayar).
+- **Simpan, folder, & catatan** — kelompokkan artikel tersimpan ke folder, beri catatan, dan bandingkan hingga 4 artikel.
+- **Riwayat pencarian** — 50 pencarian terakhir, bisa dijalankan ulang dengan filter yang sama.
+- **Token** — rangkuman AI dibayar dengan token yang diisi lewat QRIS, GoPay, atau ShopeePay (Midtrans).
+- **Akun & sinkronisasi** — masuk dengan Google atau email; koleksi, folder, catatan, dan riwayat sama di semua perangkat yang membuka server ini (opsional).
 - **Export** — CSV, JSON, BibTeX, dan RIS.
 - **Tema & responsif** — mode terang/gelap dan tampilan mobile dengan sidebar drawer.
 
 ## Teknologi
 
-- **Backend:** Node.js, Express, Cheerio
+- **Backend:** Node.js 22.13 ke atas, Express, Cheerio, SQLite bawaan Node
 - **Frontend:** HTML, CSS, vanilla JavaScript (tanpa build step)
 - **Sumber data:** OpenAlex, Crossref, DOAJ, Europe PMC (PubMed), ERIC, PLOS, J-STAGE (Powered by J-STAGE), Garuda, dan halaman jurnal OJS
+- **Data pendukung:** [Retraction Watch](https://gitlab.com/crossref/retraction-watch-data) lewat Crossref, SK akreditasi jurnal Kemdiktisaintek, dan MyMemory untuk terjemahan keyword
 
 ## Menjalankan Lokal
 
@@ -46,6 +56,88 @@ Tanpa key, OpenAlex memberi jatah sekitar 100 pencarian per hari untuk satu alam
 OPENALEX_API_KEY=key-kamu
 ```
 
+### Rangkuman AI (opsional)
+
+Rangkuman memakai Claude API dan ditagihkan ke akun Claude Console Anda. Masuk sekali di komputer server:
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+Model yang dipakai, Claude Opus 5.6, mensyaratkan retensi data 30 hari. Rangkuman yang sudah jadi disimpan dan gratis dibuka lagi. Untuk server yang dibuka ke publik, pakai `ANTHROPIC_API_KEY`, bukan login pribadi.
+
+### Token dan pembayaran
+
+Rangkuman AI memakai token, dan 1 token selalu Rp100. Pengguna harus masuk, melihat harganya, lalu menyetujui sebelum token dipotong. Rangkuman yang gagal tidak memotong token.
+
+Harga satu rangkuman = perkiraan biaya Claude × kurs dolar hari ini × (1 + keuntungan 20%), ditambah potongan Midtrans 2%, dibulatkan ke atas, minimal 5 token. Panjang artikel dihitung persis sebelum harganya ditampilkan; yang diperkirakan hanya panjang rangkumannya (2.000 token Claude). Ubah keuntungannya dengan `TOKEN_MARGIN`.
+
+Untuk menerima pembayaran:
+
+1. Daftar di [Midtrans](https://midtrans.com), lalu ambil Server Key di Settings → Access Keys. Mulai dari lingkungan Sandbox untuk mencoba.
+2. Isi `MIDTRANS_SERVER_KEY` di `.env`. Setelah siap menerima uang sungguhan, ganti dengan key Production dan tambahkan `MIDTRANS_PRODUCTION=1`. Jangan buka server ke publik dengan key Sandbox: pembayarannya tidak sungguhan, tetapi tokennya tetap bisa dipakai.
+3. Di Settings → Configuration, isi Payment Notification URL dengan `https://alamat-anda/api/tokens/notify`. Tanpa ini token tetap masuk, paling lama sekitar 10 menit setelah dibayar.
+
+Perintah untuk pemilik server:
+
+```bash
+npm run tokens -- add nama@contoh.com 100   # menambah saldo; angka negatif mengurangi
+npm run tokens -- report                 # penjualan, biaya Claude, dan selisihnya
+```
+
+Untuk pemakaian pribadi, `TOKEN_BILLING=off` mematikan token. Rangkuman lalu gratis bagi semua yang membuka server, dengan batas 30 per hari.
+
+### Akun
+
+Akun dan koleksi tersimpan di `data/jurnallens.db` di komputer server. Perangkat lain perlu membuka alamat server yang sama, misalnya `http://192.168.1.10:3456`. Daftar dengan email dan kata sandi langsung bisa dipakai. Dua hal berikut opsional.
+
+**Masuk dengan Google**
+
+1. Buka [Google Auth Platform → Clients](https://console.developers.google.com/auth/clients), buat proyek bila diminta, lalu pilih Create client dengan jenis Web application.
+2. Di Authorized redirect URIs, tambahkan `http://localhost:3456/api/account/google/callback`. Untuk server publik, tambahkan juga alamat HTTPS-nya, misalnya `https://alamat-anda/api/account/google/callback`. Alamatnya harus persis sama.
+3. Salin Client ID dan Client secret ke `.env` sebagai `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`, lalu jalankan ulang server. Secret-nya hanya ditampilkan sekali.
+4. Sebelum dibuka ke umum, tekan Publish app di bagian Audience.
+
+Google hanya menerima `localhost` atau alamat HTTPS, jadi tombolnya tidak muncul bila server dibuka lewat alamat seperti `http://192.168.1.10:3456`.
+
+**Kode lewat email**
+
+Isi `SMTP_URL` supaya pendaftaran memastikan pemilik emailnya dengan kode, dan "Lupa kata sandi" aktif. Contoh dengan Gmail, memakai [sandi aplikasi](https://myaccount.google.com/apppasswords) (`@` ditulis `%40`):
+
+```
+SMTP_URL=smtps://nama%40gmail.com:sandiaplikasi@smtp.gmail.com:465
+```
+
+Tanpa `SMTP_URL`, siapa pun bisa mendaftar dengan email yang bukan miliknya, jadi isi ini sebelum server dibuka ke publik. Kata sandi yang lupa diganti dari server:
+
+```bash
+npm run reset-password -- nama@contoh.com
+```
+
+Untuk dipakai lewat internet, pasang di belakang HTTPS dan atur `TRUST_PROXY=1`.
+
+### Pengaturan
+
+Semua opsional, ditulis di `.env`:
+
+| Variabel | Bawaan | Kegunaan |
+| --- | --- | --- |
+| `PORT` | `3456` | Port server |
+| `OPENALEX_API_KEY` | – | Jatah OpenAlex yang lebih besar |
+| `ANTHROPIC_API_KEY` | – | Pengganti `ant auth login` untuk rangkuman AI |
+| `TOKEN_BILLING` | `on` | `off` untuk rangkuman tanpa token |
+| `TOKEN_MARGIN` | `20` | Keuntungan dalam persen |
+| `USD_IDR` | kurs harian | Kurs tetap, misalnya `18500` |
+| `MIDTRANS_SERVER_KEY` | – | Mengaktifkan pembayaran |
+| `MIDTRANS_PRODUCTION` | – | `1` untuk menerima uang sungguhan |
+| `AI_DAILY_LIMIT` | `30` | Batas rangkuman baru per hari saat `TOKEN_BILLING=off` |
+| `AI_MAX_PAGES` | `60` | Batas halaman PDF yang dikirim |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | – | Mengaktifkan masuk dengan Google |
+| `SMTP_URL` | – | Mengaktifkan kode lewat email |
+| `MAIL_FROM` | akun SMTP | Alamat pengirim |
+| `DATA_DIR` | `./data` | Folder basis data akun |
+| `TRUST_PROXY` | – | Jumlah proxy di depan server |
+
 Mode pengembangan dengan auto-restart:
 
 ```bash
@@ -67,11 +159,36 @@ npm run dev
 │   ├── sources.js       # PubMed, ERIC, PLOS, Garuda, J-STAGE
 │   ├── combined.js      # Pencarian gabungan + penyatuan artikel kembar
 │   ├── security.js      # Validasi URL keluar (SSRF guard)
+│   ├── sinta.js         # Peringkat SINTA dari data/sinta.json
+│   ├── retractions.js   # Data penarikan artikel, diperbarui tiap 3 hari
+│   ├── translate.js     # Terjemahan keyword Indonesia–Inggris
+│   ├── related.js       # Paper serupa dan daftar referensi
+│   ├── summary.js       # Rangkuman AI
+│   ├── accounts.js      # Akun dan sinkronisasi (SQLite)
+│   ├── account-routes.js
+│   ├── google.js        # Masuk dengan Google
+│   ├── mail.js          # Kode lewat email
+│   ├── pricing.js       # Tarif rangkuman dan kurs dolar
+│   ├── tokens.js        # Saldo token dan pembayaran Midtrans
+│   ├── token-routes.js
 │   └── verification.js  # Verifikasi & skor kualitas jurnal
+├── scripts/             # Kata sandi, saldo token, dan pemeriksa design system
 └── public/
     ├── index.html       # Struktur halaman & modal
-    ├── styles.css       # Tema cyan/ocean-blue, terang & gelap
+    ├── tokens.css       # Warna, huruf, jarak, sudut (terang & gelap)
+    ├── styles.css       # Komponen
+    ├── design.html      # Contoh hidup design system
+    ├── library.js       # Koleksi, folder, riwayat, dan sinkronisasi
+    ├── wallet.js        # Saldo dan isi token
     └── app.js           # Logika pencarian, filter, kutipan, export, tema
+```
+
+## Design System
+
+Aturan tampilan ada di [DESIGN.md](DESIGN.md), dan contoh hidupnya di `/design.html`. Setiap selesai mengubah tampilan, jalankan:
+
+```bash
+npm run check:design
 ```
 
 ## Endpoint API
@@ -83,8 +200,15 @@ npm run dev
 | `GET /api/journals?q=` | Autocomplete jurnal via OpenAlex |
 | `GET /api/verify?q=` | Verifikasi kualitas jurnal berdasarkan nama/ISSN |
 | `GET /api/scrape?...` | Stream SSE hasil pencarian artikel |
+| `GET /api/references`, `/api/similar` | Daftar referensi dan paper serupa |
+| `GET /api/garuda` | Halaman artikel di GARUDA |
+| `/api/summary` | Rangkuman AI |
+| `/api/account*`, `/api/sync` | Akun dan sinkronisasi |
+| `/api/tokens*` | Saldo, isi token, dan notifikasi Midtrans |
 
 ## Catatan
 
+- Peringkat SINTA bukan data langsung dari situs SINTA. Jurnal yang diakreditasi ulang setelah SK terakhir bisa berbeda, jadi cek ke situs SINTA untuk keperluan resmi.
+- Saat pencarian dua bahasa aktif, keyword dikirim ke layanan MyMemory.
 - Aplikasi ini untuk keperluan riset dan produktivitas; selalu periksa kembali metadata dan sitasi sebelum digunakan dalam publikasi resmi.
 - Scraping halaman OJS dapat terhalang oleh proteksi anti-bot/CAPTCHA pada sebagian situs.

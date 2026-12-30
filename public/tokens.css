@@ -1,0 +1,174 @@
+/*
+ * Token desain JurnalLens: satu-satunya tempat warna, ukuran huruf, jarak, sudut, dan bayangan didefinisikan.
+ * Ubah nilainya di sini, bukan di styles.css. Aturan pakai ada di DESIGN.md, contoh hidup di /design.html.
+ * Periksa dengan: npm run check:design
+ */
+:root {
+  /* Permukaan dan garis */
+  --shell-bg: #f1f6fa; /* Latar halaman di belakang kartu */
+  --surface: #ffffff; /* Kartu, drawer, modal, input */
+  --surface-alt: #f4f8fb; /* Kotak di dalam kartu */
+  --surface-hover: #e9f2f9; /* Latar saat baris atau tombol netral disorot */
+  --border: #dfe9f1; /* Garis kartu dan pemisah */
+  --border-strong: #c9d9e6; /* Garis input dan tombol sekunder */
+
+  /* Teks */
+  --ink: #10212c; /* Judul dan isi */
+  --ink-secondary: #4c6273; /* Teks pendukung */
+  --ink-muted: #586e80; /* Label, keterangan, metadata */
+  --on-accent: #ffffff; /* Teks dan ikon di atas gradien atau warna penuh */
+
+  /* Merek */
+  --aqua: #16b6d6; /* Aksen utama: penanda aktif, titik, garis */
+  --aqua-soft: #e4f6fb; /* Latar menu aktif, tombol lunak, badge SINTA */
+  --aqua-border: #98dcec; /* Garis di sekeliling latar aqua-soft */
+  --aqua-ink: #08687e; /* Tautan teks dan tulisan di atas aqua-soft */
+  --ocean: #1f7cb8; /* Fokus, kontrol terpilih, ikon tombol sekunder */
+  --ocean-soft: #e7f2fb; /* Latar pilihan aktif */
+  --ocean-ink: #18548b; /* Tulisan di atas ocean-soft */
+  --ocean-fill: #1f7cb8; /* Latar penuh di bawah teks putih: filter aktif, angka penghitung */
+  --navy: #10212e; /* Toast, tooltip, ikon gelap */
+  --hero-grad: linear-gradient(108deg, #1eb9d9 0%, #1f8ed0 52%, #225aab 100%); /* Hanya banner utama */
+  --promo-grad: linear-gradient(145deg, #27bfdb 0%, #1e8bcb 55%, #20569f 100%); /* Logo dan tombol utama */
+  --highlight: #b3e9f8; /* Kata kunci yang cocok di judul */
+
+  /* Status: solid untuk batang dan titik, soft/border/ink untuk badge dan kotak */
+  --success: #0f9f95;
+  --success-soft: #e9f9ef;
+  --success-border: #b7ebd0;
+  --success-ink: #166534;
+  --info: #1f7cb8;
+  --info-soft: #ebf4ff;
+  --info-border: #bdd7fa;
+  --info-ink: #1e4e9b;
+  --warning: #cf7d1f;
+  --warning-soft: #fdf3e7;
+  --warning-border: #f4d3a1;
+  --warning-ink: #8a4a0b;
+  --danger: #b42318;
+  --danger-soft: #fef3f2;
+  --danger-border: #fecdca;
+  --danger-ink: #b42318;
+
+  /* Tombol Google; nilainya ditentukan panduan merek Google */
+  --google-surface: #ffffff;
+  --google-border: #747775;
+  --google-ink: #1f1f1f;
+
+  /* Lapisan khusus */
+  --scrim: rgba(7, 21, 33, 0.42); /* Latar gelap di belakang drawer dan modal */
+  --glass: rgba(255, 255, 255, 0.14); /* Pil di atas banner utama */
+  --glass-hover: rgba(255, 255, 255, 0.26);
+  --glass-border: rgba(255, 255, 255, 0.4);
+  --chart-bar: rgba(31, 124, 184, 0.18); /* Batang grafik biasa; yang tertinggi memakai promo-grad */
+  --chart-wash: rgba(31, 124, 184, 0.05);
+  --paper: #ffffff; /* Dasar sampul dan halaman PDF, putih di kedua tema */
+
+  /* Bayangan */
+  --shadow-card: 0 2px 10px rgba(15, 40, 62, 0.04);
+  --shadow-hover: 0 6px 18px rgba(15, 52, 82, 0.07);
+  --shadow-thumb: 0 4px 12px rgba(10, 40, 70, 0.18);
+  --shadow-popover: 0 12px 30px rgba(0, 0, 0, 0.14);
+  --shadow-drawer: -12px 0 38px rgba(0, 0, 0, 0.18);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.25);
+
+  /* Huruf */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --text-11: 11px; /* Badge, angka kecil, label grafik */
+  --text-12: 12px; /* Tombol kecil, keterangan, metadata */
+  --text-13: 13px; /* Teks dasar antarmuka */
+  --text-14: 14px; /* Bacaan panjang dan judul bagian */
+  --text-15: 15px; /* Judul artikel dan judul panel */
+  --text-18: 18px; /* Judul halaman, drawer, dan modal */
+  --text-22: 22px; /* Banner utama dan angka besar */
+  --leading-tight: 1.3; /* Judul dan angka */
+  --leading-normal: 1.5; /* Antarmuka */
+  --leading-relaxed: 1.65; /* Abstrak, rangkuman, kutipan */
+  --tracking-tight: -0.015em; /* Teks 15px ke atas */
+  --tracking-label: 0.04em; /* Label huruf kapital */
+
+  /* Jarak */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-28: 28px;
+
+  /* Sudut */
+  --radius-4: 4px; /* Sorotan kata, ujung batang grafik */
+  --radius-8: 8px; /* Sampul, item di dalam menu */
+  --radius-10: 10px; /* Input dan tombol besar */
+  --radius-14: 14px; /* Kartu artikel dan kotak di dalam panel */
+  --radius-20: 20px; /* Panel, banner, modal */
+  --radius-pill: 999px; /* Tombol kecil, badge, chip */
+
+  /* Tinggi kontrol */
+  --control-sm: 32px; /* Tombol di dalam kartu dan baris alat */
+  --control-lg: 40px; /* Input dan tombol utama di drawer atau modal */
+
+  /* Urutan lapisan */
+  --z-popover: 40;
+  --z-scrim: 60;
+  --z-drawer: 70;
+  --z-modal: 75;
+  --z-sidebar: 80;
+  --z-toast: 90;
+
+  /* Gerak */
+  --motion-fast: 0.15s;
+  --motion-slow: 0.3s;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --shell-bg: #0c161e;
+  --surface: #12202a;
+  --surface-alt: #172831;
+  --surface-hover: #1c313d;
+  --border: #1f3340;
+  --border-strong: #2c4757;
+  --ink: #eef5f9;
+  --ink-secondary: #b3c7d3;
+  --ink-muted: #8da3b2;
+  --aqua-soft: rgba(22, 182, 214, 0.16);
+  --aqua-border: rgba(22, 182, 214, 0.4);
+  --aqua-ink: #6cdcf2;
+  --ocean: #3d9bd8;
+  --ocean-soft: rgba(61, 155, 216, 0.2);
+  --ocean-ink: #8fcbf3;
+  --ocean-fill: #2476ad;
+  --navy: #2c4757;
+  --hero-grad: linear-gradient(108deg, #0f5a76 0%, #143f70 52%, #142a58 100%);
+  --promo-grad: linear-gradient(145deg, #0f5d7a 0%, #164577 55%, #152c5c 100%);
+  --highlight: rgba(34, 184, 217, 0.36);
+  --success-soft: rgba(16, 181, 166, 0.16);
+  --success-border: rgba(16, 181, 166, 0.4);
+  --success-ink: #7fe0c8;
+  --info: #3d9bd8;
+  --info-soft: rgba(61, 155, 216, 0.2);
+  --info-border: rgba(61, 155, 216, 0.42);
+  --info-ink: #a3d2f5;
+  --warning: #d9892b;
+  --warning-soft: rgba(214, 137, 42, 0.16);
+  --warning-border: rgba(214, 137, 42, 0.4);
+  --warning-ink: #f3c98b;
+  --danger: #cc3b2f;
+  --danger-soft: rgba(214, 69, 55, 0.18);
+  --danger-border: rgba(240, 82, 82, 0.38);
+  --danger-ink: #ffb4ab;
+
+  --google-surface: #131314;
+  --google-border: #8e918f;
+  --google-ink: #e3e3e3;
+  --chart-bar: rgba(61, 155, 216, 0.28);
+  --chart-wash: rgba(61, 155, 216, 0.06);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.2);
+  --shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --shadow-thumb: 0 4px 14px rgba(0, 0, 0, 0.4);
+}

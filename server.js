@@ -9,12 +9,19 @@ import {
   scrapeOjsUrl,
   OpenAlexLimitError,
 } from './lib/providers.js';
-import { fillFromCrossref, scrapeEric, scrapeGaruda, scrapeJstage, scrapePlos, scrapePubmed } from './lib/sources.js';
+import { fillFromCrossref, findGarudaUrl, scrapeEric, scrapeGaruda, scrapeJstage, scrapePlos, scrapePubmed } from './lib/sources.js';
 import { scrapeCombined } from './lib/combined.js';
 import { TOP_JOURNALS, FIELDS_OF_STUDY, POPULAR_PRESETS } from './lib/catalog.js';
 import { verifySingleJournal, batchVerifyJournals } from './lib/verification.js';
 import { findCover, readCover } from './lib/covers.js';
 import { findPdf } from './lib/preview.js';
+import { findRetraction, retractionDataDate, startRetractionUpdates } from './lib/retractions.js';
+import { findArticle, findReferences, findSimilar } from './lib/related.js';
+import { translateKeyword } from './lib/translate.js';
+import { summarizeArticle } from './lib/summary.js';
+import { accountRoutes, currentUser, sameOriginOnly } from './lib/account-routes.js';
+import { tokenRoutes } from './lib/token-routes.js';
+import { isBillingOn, startTokenService } from './lib/tokens.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,11 +41,17 @@ const SCRAPERS = {
 };
 
 const DETAILS_TIMEOUT_MS = 12_000;
+const GARUDA_TIMEOUT_MS = 15_000;
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3456;
 
+// Isi TRUST_PROXY (mis. 1) bila server berada di belakang proxy HTTPS.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+
+app.use('/api', accountRoutes); // punya batas ukuran sendiri, jadi dipasang sebelum pembaca JSON umum
 app.use(express.json({ limit: '1mb' }));
+app.use('/api', tokenRoutes);
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/vendor/pdfjs', express.static(path.join(__dirname, 'node_modules', 'pdfjs-dist')));
 
@@ -145,6 +158,66 @@ app.get('/api/preview', async (req, res) => {
   res.send(pdf.body);
 });
 
+const textParam = (value, max = 1000) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+const readRef = (query) => ({ id: textParam(query.id), doi: textParam(query.doi, 300), title: textParam(query.title) });
+
+/** Data tambahan untuk satu artikel; 404 berarti sumbernya tidak punya. */
+const lookup = (find, missing) => async (req, res) => {
+  const ref = readRef(req.query);
+  if (!ref.doi && !ref.title) return res.status(400).json({ error: 'Butuh DOI atau judul artikel.' });
+  const found = await find(ref).catch(() => null);
+  if (!found) return res.status(404).json({ error: missing });
+  res.json(found);
+};
+
+app.get('/api/references', lookup(findReferences, 'Daftar referensi artikel ini tidak tersedia di Crossref, PubMed, maupun Semantic Scholar.'));
+app.get('/api/similar', lookup(findSimilar, 'Belum ada rekomendasi untuk artikel ini.'));
+app.get('/api/article', lookup((ref) => ref.doi && findArticle(ref), 'Detail artikel ini tidak ditemukan.'));
+
+/** `url` kosong berarti artikelnya tidak tercatat di Garuda; 502 berarti Garuda tidak bisa ditanya. */
+app.get('/api/garuda', async (req, res) => {
+  try {
+    res.json({ url: await findGarudaUrl(readRef(req.query), AbortSignal.timeout(GARUDA_TIMEOUT_MS)) });
+  } catch {
+    res.status(502).json({ error: 'Garuda tidak merespons.' });
+  }
+});
+
+/** Status penarikan terbaru untuk artikel tersimpan. */
+app.post('/api/retractions', (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 5000) : [];
+  const found = items.map((item) => [textParam(item?.id), findRetraction(readRef(item || {}))]).filter(([, retraction]) => retraction);
+  res.json({ date: retractionDataDate(), found: Object.fromEntries(found) });
+});
+
+/** Rangkuman AI; satu baris NDJSON per potongan teks. */
+app.post('/api/summary', sameOriginOnly, async (req, res) => {
+  const body = req.body || {};
+  const article = {
+    ...readRef(body),
+    authors: Array.isArray(body.authors) ? body.authors.slice(0, 20).map((a) => textParam(a, 200)) : [],
+    journal: textParam(body.journal, 300),
+    year: Number(body.year) || null,
+    abstract: textParam(body.abstract, 20_000),
+    pdfUrl: textParam(body.pdfUrl),
+    landingUrl: textParam(body.landingUrl),
+  };
+  if (!article.title) return res.status(400).json({ error: 'Artikel tidak valid.' });
+
+  const controller = new AbortController();
+  res.on('close', () => controller.abort());
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  const send = (event) => !res.destroyed && res.write(`${JSON.stringify(event)}\n`);
+  try {
+    const billing = isBillingOn ? { user: currentUser(req), agreedTokens: Number.isInteger(body.agreedTokens) ? body.agreedTokens : null } : null;
+    await summarizeArticle(article, { signal: controller.signal, send, refresh: body.refresh === true, billing });
+  } catch (err) {
+    if (!controller.signal.aborted) send({ type: 'error', code: err.code, message: err.message });
+  }
+  res.end();
+});
+
 /**
  * SSE endpoint for live journal scraping progress and incremental results.
  */
@@ -182,6 +255,8 @@ app.get('/api/scrape', async (req, res) => {
   const hasDoi = req.query.hasDoi === 'true';
   const hasAbstract = req.query.hasAbstract === 'true';
   const hasPdf = req.query.hasPdf === 'true';
+  const sintaRanks = [...new Set(String(req.query.sinta || '').split(',').map(Number))].filter((n) => n >= 1 && n <= 6);
+  const bilingual = req.query.bilingual === 'true';
   const sort = String(req.query.sort || 'relevance');
   const requestedLimit = Number(req.query.limit) || 40;
   const limit = Math.min(200, Math.max(1, requestedLimit));
@@ -233,12 +308,27 @@ app.get('/api/scrape', async (req, res) => {
     hasPdf,
     sort,
     limit,
+    sintaRanks: sintaRanks.length ? sintaRanks : undefined,
+    accept: sintaRanks.length ? (a) => sintaRanks.includes(a.sinta?.rank) : undefined,
     ...callbacks,
   };
 
   try {
     const scrape = SCRAPERS[provider];
     if (!scrape) throw new Error(`Sumber data "${provider}" tidak dikenal.`);
+
+    let translationNote = null;
+    if (bilingual && keyword && provider !== 'ojs') {
+      sendEvent('progress', { stage: 'translate', message: 'Mencari padanan kata kunci…', current: 0, total: limit });
+      try {
+        criteria.translation = await translateKeyword(keyword, controller.signal);
+        if (criteria.translation) sendEvent('translation', criteria.translation);
+      } catch (err) {
+        if (controller.signal.aborted) throw err;
+        translationNote = 'Penerjemah kata kunci tidak merespons, jadi hanya kata kunci asli yang dicari.';
+      }
+    }
+
     let outcome;
     try {
       outcome = await scrape(criteria);
@@ -264,7 +354,7 @@ app.get('/api/scrape', async (req, res) => {
       totalAvailable: outcome.totalAvailable,
       resolvedJournal: outcome.resolvedJournal || journalName || issns,
       durationMs: Date.now() - startedAt,
-      note: outcome.note || null,
+      note: [outcome.note, translationNote].filter(Boolean).join(' ') || null,
     });
   } catch (err) {
     if (err.name === 'AbortError') return;
@@ -278,6 +368,9 @@ app.get('/api/scrape', async (req, res) => {
 app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
+
+startRetractionUpdates();
+startTokenService();
 
 app.listen(PORT, () => {
   console.log(`JurnalLens berjalan di http://localhost:${PORT}`);

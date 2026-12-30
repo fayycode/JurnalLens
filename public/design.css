@@ -1,0 +1,103 @@
+/* Tata letak halaman contoh /design.html. Komponennya sendiri berasal dari styles.css. */
+.ds-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-28) var(--space-16);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
+}
+
+.ds-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+}
+
+.ds-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.ds-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-20);
+}
+
+.ds-groups,
+.ds-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.ds-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.ds-swatches,
+.ds-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-12);
+}
+
+.ds-swatch,
+.ds-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: var(--text-11);
+  color: var(--ink-muted);
+}
+
+.ds-swatch code,
+.ds-tile code,
+.ds-item code {
+  font-family: var(--font-mono);
+  font-size: var(--text-11);
+  color: var(--ink);
+}
+
+.ds-chip {
+  height: 48px;
+  border-radius: var(--radius-10);
+  border: 1px solid var(--border-strong);
+}
+
+.ds-item {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.ds-item span {
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.ds-item small {
+  display: block;
+  font-size: var(--text-12);
+  color: var(--ink-muted);
+}
+
+.ds-bar {
+  height: 12px;
+  border-radius: var(--radius-4);
+  background: var(--ocean);
+}
+
+.ds-box {
+  height: 64px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}

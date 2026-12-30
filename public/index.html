@@ -10,6 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet"
   />
+  <link rel="stylesheet" href="/tokens.css" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -81,6 +82,13 @@
             <span>Tersimpan</span>
             <span id="navSavedCount" class="nav-badge" hidden>0</span>
           </button>
+          <button type="button" class="nav-item" data-nav="history">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            <span>Riwayat</span>
+          </button>
         </nav>
 
         <div class="sidebar-bottom">
@@ -128,8 +136,8 @@
               placeholder="Cari keyword jurnal…"
               aria-label="Cari keyword jurnal"
             />
-            <button type="submit" id="searchBtn" class="search-go-btn">Cari</button>
-            <button type="button" id="stopBtn" class="search-stop-btn" hidden>Stop</button>
+            <button type="submit" id="searchBtn" class="btn btn-primary">Cari</button>
+            <button type="button" id="stopBtn" class="btn btn-danger" hidden>Stop</button>
           </form>
           <button type="button" id="openFilterBtn" class="circle-surface-btn" title="Filter lanjutan &amp; jurnal spesifik" aria-label="Filter lanjutan">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -170,13 +178,18 @@
             <span id="compareBadge" class="float-badge" hidden>0</span>
           </button>
 
-          <button type="button" id="openVerifyBtn" class="profile-chip" title="Verifikasi kualitas jurnal">
-            <span class="profile-avatar">JL</span>
-            <span class="profile-meta">
-              <strong id="activeProviderLabel">Terverifikasi</strong>
-              <span>Mode Akurat</span>
+          <button type="button" id="accountBtn" class="profile-chip" aria-label="Masuk ke akun">
+            <span class="profile-avatar">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21a8 8 0 0 1 16 0" />
+              </svg>
+              <span id="accountDot" class="sync-dot" hidden></span>
             </span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+            <span class="profile-meta">
+              <strong id="accountBtnLabel">Masuk</strong>
+              <span id="accountBtnInfo">Simpan jurnal Anda</span>
+            </span>
           </button>
         </div>
       </header>
@@ -199,6 +212,10 @@
         <div id="noteBar" class="inline-banner banner-note" hidden>
           <span id="noteText"></span>
         </div>
+        <div id="translationBar" class="inline-banner banner-note" hidden>
+          <span id="translationText"></span>
+          <button type="button" id="translationOffBtn" class="text-link">Matikan</button>
+        </div>
       </div>
 
       <!-- VIEW: DASHBOARD (Hero + KPIs + 2-Col Analytics + Results) -->
@@ -209,7 +226,7 @@
             <span class="hero-eyebrow" id="heroEyebrow">DOAJ · PubMed · ERIC · Garuda · PLOS · J-STAGE · OpenAlex</span>
             <h2 class="hero-headline" id="heroHeadline">Riset &amp; Verifikasi Jurnal Spesifik Berbasis Keyword</h2>
             <div class="hero-actions">
-              <button type="button" id="heroFilterBtn" class="hero-cta">Pilih Jurnal Spesifik</button>
+              <button type="button" id="heroFilterBtn" class="btn btn-lg btn-on-hero">Pilih Jurnal Spesifik</button>
               <div id="popularPills" class="hero-pills"></div>
             </div>
           </div>
@@ -239,7 +256,7 @@
               <span class="kpi-icon icon-cyan">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
               </span>
-              <span class="kpi-pill pill-aqua" id="kpiTotalPill">Relevan</span>
+              <span class="badge badge-aqua" id="kpiTotalPill">Relevan</span>
             </div>
             <span class="kpi-label">Total Artikel</span>
             <strong class="kpi-value" id="kpiTotal">0</strong>
@@ -250,7 +267,7 @@
               <span class="kpi-icon icon-ocean">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
               </span>
-              <span class="kpi-pill pill-ocean">Kualitas ≥60</span>
+              <span class="badge badge-info">Kualitas ≥60</span>
             </div>
             <span class="kpi-label">Jurnal Terverifikasi</span>
             <strong class="kpi-value" id="kpiVerified">0%</strong>
@@ -261,7 +278,7 @@
               <span class="kpi-icon icon-ink">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
               </span>
-              <span class="kpi-pill pill-teal" id="kpiFreshPill">≥2022</span>
+              <span class="badge badge-success" id="kpiFreshPill">≥2022</span>
             </div>
             <span class="kpi-label">Up-to-Date</span>
             <strong class="kpi-value" id="kpiFresh">0%</strong>
@@ -272,7 +289,7 @@
               <span class="kpi-icon icon-teal">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 11v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3a4 4 0 0 0 4-4V6a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1-2 2h-7"/></svg>
               </span>
-              <span class="kpi-pill pill-sky">PDF Gratis</span>
+              <span class="badge badge-aqua">PDF Gratis</span>
             </div>
             <span class="kpi-label">Open Access</span>
             <strong class="kpi-value" id="kpiOa">0%</strong>
@@ -303,7 +320,7 @@
                 <span class="panel-sub">Distribusi Kualitas Jurnal</span>
                 <div class="dist-kpi-row">
                   <strong class="dist-big" id="distAvgScore">—</strong>
-                  <span class="kpi-pill pill-aqua" id="distVerifiedLabel">Skor rata²</span>
+                  <span class="badge badge-aqua" id="distVerifiedLabel">Skor rata²</span>
                 </div>
               </div>
               <button type="button" id="distVerifyLink" class="dots-btn" title="Buka Verifikasi Jurnal">•••</button>
@@ -330,7 +347,7 @@
               <option value="citations">Urut: Sitasi tertinggi</option>
             </select>
             <div class="export-wrap">
-              <button type="button" id="exportBtn" class="soft-cta-pill">Export ↓</button>
+              <button type="button" id="exportBtn" class="btn btn-tonal">Export ↓</button>
               <div id="exportMenu" class="export-menu" hidden>
                 <button type="button" data-export="csv"><strong>CSV (.csv)</strong><span>Excel / Google Sheets</span></button>
                 <button type="button" data-export="json"><strong>JSON (.json)</strong><span>Metadata lengkap</span></button>
@@ -453,6 +470,20 @@
       </div>
 
       <div class="f-group">
+        <span class="f-label">Peringkat SINTA</span>
+        <div class="sinta-grid" id="sintaGrid" role="group" aria-label="Peringkat SINTA"></div>
+        <p class="f-hint">Tidak dipilih berarti semua jurnal. Peringkat diambil dari SK akreditasi 2022–2025, jadi belum tentu sama dengan status hari ini.</p>
+      </div>
+
+      <div class="f-group">
+        <span class="f-label">Bahasa</span>
+        <div class="f-radio-list">
+          <label><input type="checkbox" id="bilingualCheck" /><span>Cari dalam bahasa Indonesia dan Inggris</span></label>
+        </div>
+        <p class="f-hint">Kata kunci Anda dikirim ke layanan penerjemah MyMemory.</p>
+      </div>
+
+      <div class="f-group">
         <span class="f-label">Minimal Sitasi</span>
         <div class="f-radio-list">
           <label><input type="radio" name="minCitations" value="0" checked /><span>Tanpa batas</span></label>
@@ -483,13 +514,14 @@
         </select>
       </div>
 
-      <button type="button" id="applyFilterBtn" class="btn-primary-grad btn-block">Terapkan &amp; Cari</button>
+      <button type="button" id="applyFilterBtn" class="btn btn-primary btn-lg btn-block">Terapkan &amp; Cari</button>
     </div>
   </aside>
 
   <!-- Article Detail Drawer -->
   <aside id="detailDrawer" class="drawer" hidden aria-label="Detail artikel">
     <div class="drawer-head">
+      <button type="button" id="detailBackBtn" class="text-link" hidden>← Kembali</button>
       <div id="drawerBadges" class="drawer-badges"></div>
       <button type="button" id="closeDetailBtn" class="circle-close" aria-label="Tutup">×</button>
     </div>
@@ -502,6 +534,7 @@
         </div>
       </header>
       <p id="drawerAuthors" class="drawer-authors"></p>
+      <div id="drawerRetraction"></div>
       <div id="drawerActions" class="drawer-actions"></div>
       <dl id="drawerMeta" class="drawer-meta"></dl>
 
@@ -523,9 +556,36 @@
         <p id="drawerAbstract" class="drawer-abstract"></p>
       </section>
 
+      <section class="drawer-section">
+        <div class="drawer-section-head">
+          <h3>Rangkuman AI</h3>
+          <button type="button" id="summaryRedoBtn" class="text-link" hidden>Buat ulang</button>
+        </div>
+        <div id="summaryBox" class="summary-box"></div>
+      </section>
+
       <section id="drawerKeywordsWrap" class="drawer-section" hidden>
         <h3>Topik &amp; kata kunci</h3>
         <div id="drawerKeywords" class="tags-wrap"></div>
+      </section>
+
+      <section class="drawer-section">
+        <h3>Folder &amp; catatan</h3>
+        <div id="drawerLibrary"></div>
+      </section>
+
+      <section class="drawer-section">
+        <details id="similarDetails" class="lookup">
+          <summary>Paper serupa</summary>
+          <div class="lookup-body"></div>
+        </details>
+      </section>
+
+      <section class="drawer-section">
+        <details id="referencesDetails" class="lookup">
+          <summary>Daftar referensi</summary>
+          <div class="lookup-body"></div>
+        </details>
       </section>
 
       <section class="drawer-section">
@@ -541,8 +601,8 @@
         </div>
         <pre id="citationBox" class="citation-box"></pre>
         <div class="cite-actions">
-          <button type="button" id="copyCiteBtn" class="btn-primary-grad cite-action-btn">Salin Kutipan</button>
-          <button type="button" id="downloadCiteBtnDrawer" class="soft-cta-pill cite-action-btn">Unduh Sitasi</button>
+          <button type="button" id="copyCiteBtn" class="btn btn-primary">Salin Kutipan</button>
+          <button type="button" id="downloadCiteBtnDrawer" class="btn btn-tonal">Unduh Sitasi</button>
         </div>
       </section>
     </div>
@@ -555,13 +615,45 @@
       <button type="button" id="closeSavedBtn" class="circle-close" aria-label="Tutup">×</button>
     </div>
     <div class="drawer-body">
+      <div id="savedInvite" class="invite-box">
+        <p>Koleksi ini baru ada di browser ini. Masuk supaya tersimpan di akun Anda dan bisa dibuka di perangkat lain.</p>
+        <button type="button" class="btn btn-tonal btn-lg" data-invite="login">Masuk</button>
+        <button type="button" class="btn btn-tonal btn-lg" data-invite="register">Buat akun</button>
+      </div>
+      <div id="savedFolders" class="folder-bar"></div>
+      <form id="folderForm" class="folder-form" hidden>
+        <input type="text" id="folderNameInput" class="text-input" maxlength="60" placeholder="Nama folder" aria-label="Nama folder" />
+        <button type="submit" class="btn btn-primary btn-lg">Simpan</button>
+        <button type="button" id="folderCancelBtn" class="btn btn-tonal btn-lg">Batal</button>
+      </form>
       <div id="savedList" class="saved-list"></div>
       <div id="savedFooter" class="saved-footer" hidden>
-        <button type="button" id="exportSavedCsvBtn" class="btn-primary-grad">Export CSV</button>
-        <button type="button" id="clearSavedBtn" class="soft-cta-pill">Hapus semua</button>
+        <button type="button" id="exportSavedCsvBtn" class="btn btn-primary">Export CSV</button>
+        <button type="button" id="clearSavedBtn" class="btn btn-tonal">Hapus semua</button>
       </div>
     </div>
   </aside>
+
+  <!-- History Drawer -->
+  <aside id="historyDrawer" class="drawer drawer-sm" hidden aria-label="Riwayat pencarian">
+    <div class="drawer-head">
+      <h2 class="drawer-heading">Riwayat Pencarian</h2>
+      <button type="button" id="closeHistoryBtn" class="circle-close" aria-label="Tutup">×</button>
+    </div>
+    <div class="drawer-body">
+      <div id="historyList" class="saved-list"></div>
+      <button type="button" id="clearHistoryBtn" class="btn btn-tonal" hidden>Hapus semua riwayat</button>
+    </div>
+  </aside>
+
+  <!-- Account Modal -->
+  <div id="accountModal" class="modal modal-account" hidden role="dialog" aria-modal="true" aria-labelledby="accountHeading">
+    <div class="drawer-head">
+      <h2 id="accountHeading" class="drawer-heading">Akun</h2>
+      <button type="button" id="closeAccountBtn" class="circle-close" aria-label="Tutup">×</button>
+    </div>
+    <div class="modal-body" id="accountBody"></div>
+  </div>
 
   <!-- Compare Modal -->
   <div id="compareModal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Perbandingan artikel">
@@ -577,14 +669,14 @@
     <div class="drawer-head">
       <div>
         <h2 class="drawer-heading">Verifikasi &amp; Kualitas Jurnal</h2>
-        <span class="panel-sub">Cek metrik objektif dari OpenAlex &amp; direktori DOAJ</span>
+        <span class="panel-sub">Cek metrik OpenAlex, direktori DOAJ, dan peringkat SINTA</span>
       </div>
       <button type="button" id="closeVerifyBtn" class="circle-close" aria-label="Tutup">×</button>
     </div>
     <div class="modal-body">
       <form id="verifyForm" class="verify-search-row" autocomplete="off">
         <input type="text" id="verifyQueryInput" class="text-input" placeholder="Masukkan nama jurnal atau ISSN (mis. Nature, 2527-8045, Jurnal Obsesi)…" />
-        <button type="submit" id="verifySubmitBtn" class="btn-primary-grad">Cek Jurnal</button>
+        <button type="submit" id="verifySubmitBtn" class="btn btn-primary btn-lg">Cek Jurnal</button>
       </form>
       <div id="verifyResult" class="verify-result">
         <p class="loading-box">Masukkan nama jurnal atau ISSN untuk melihat skor kualitas, status DOAJ, keaktifan terbit, dan peringatan.</p>
@@ -601,6 +693,7 @@
       </div>
       <button type="button" id="closePreviewBtn" class="circle-close" aria-label="Tutup">×</button>
     </div>
+    <div id="previewRetraction"></div>
     <div id="previewToolbar" class="preview-toolbar" hidden>
       <span id="previewPage" class="preview-page" aria-live="polite"></span>
       <div class="preview-zoom" role="group" aria-label="Perbesaran">
@@ -612,9 +705,9 @@
     </div>
     <div id="previewBody" class="preview-body" tabindex="0"></div>
     <div class="preview-footer">
-      <button type="button" id="previewCiteBtn" class="cite-btn">Kutip</button>
-      <button type="button" id="previewDetailBtn" class="cite-btn">Lihat detail</button>
-      <a id="previewOpenLink" class="detail-btn" target="_blank" rel="noopener">Buka di situs asal ↗</a>
+      <button type="button" id="previewCiteBtn" class="btn btn-secondary">Kutip</button>
+      <button type="button" id="previewDetailBtn" class="btn btn-secondary">Lihat detail</button>
+      <a id="previewOpenLink" class="btn btn-primary" target="_blank" rel="noopener">Buka di situs asal ↗</a>
     </div>
   </div>
 
@@ -629,6 +722,7 @@
     </div>
     <div class="modal-body cite-modal-body">
       <div id="citeArticle" class="cite-article"></div>
+      <div id="citeRetraction"></div>
       <div class="cite-tabs cite-tabs-pills" role="tablist" aria-label="Gaya pengutipan">
         <button type="button" class="cite-tab active" data-cite="apa">APA 7</button>
         <button type="button" class="cite-tab" data-cite="mla">MLA 9</button>
@@ -640,13 +734,13 @@
       </div>
       <pre id="citeModalBox" class="citation-box"></pre>
       <div class="cite-actions">
-        <button type="button" id="copyModalCiteBtn" class="btn-primary-grad cite-action-btn">Salin Kutipan</button>
-        <button type="button" id="downloadCiteBtn" class="soft-cta-pill cite-action-btn">Unduh Sitasi</button>
+        <button type="button" id="copyModalCiteBtn" class="btn btn-primary">Salin Kutipan</button>
+        <button type="button" id="downloadCiteBtn" class="btn btn-tonal">Unduh Sitasi</button>
       </div>
     </div>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script src="/app.js"></script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

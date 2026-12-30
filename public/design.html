@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Design system JurnalLens</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/tokens.css" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/design.css" />
+</head>
+<body>
+  <main class="ds-page">
+    <header class="ds-head">
+      <div>
+        <h1 class="page-title">Design system JurnalLens</h1>
+        <p class="account-text">Contoh di halaman ini memakai CSS aplikasi yang sebenarnya, jadi selalu sama dengan tampilannya. Aturan lengkap ada di DESIGN.md.</p>
+      </div>
+      <div class="ds-row">
+        <a class="btn btn-secondary" href="/">Buka aplikasi</a>
+        <button type="button" class="btn btn-tonal" id="themeToggle">Tema gelap</button>
+      </div>
+    </header>
+
+    <section class="panel-card">
+      <h2 class="panel-title">Warna</h2>
+      <div id="dsColors" class="ds-groups"></div>
+    </section>
+
+    <section class="panel-card">
+      <h2 class="panel-title">Huruf</h2>
+      <div id="dsType" class="ds-list"></div>
+    </section>
+
+    <div class="ds-two">
+      <section class="panel-card">
+        <h2 class="panel-title">Jarak</h2>
+        <div id="dsSpace" class="ds-list"></div>
+      </section>
+      <section class="panel-card">
+        <h2 class="panel-title">Sudut dan bayangan</h2>
+        <div id="dsShape" class="ds-tiles"></div>
+      </section>
+    </div>
+
+    <section class="panel-card">
+      <h2 class="panel-title">Tombol</h2>
+      <p class="f-hint">Satu tombol utama per area. Dalam satu baris, semua tombol memakai ukuran yang sama.</p>
+      <div class="ds-row">
+        <button type="button" class="btn btn-primary">Lihat detail</button>
+        <button type="button" class="btn btn-secondary">Kutip</button>
+        <button type="button" class="btn btn-tonal">Unduh sitasi</button>
+        <button type="button" class="btn btn-danger">Hapus akun</button>
+        <button type="button" class="btn btn-primary" disabled>Nonaktif</button>
+        <button type="button" class="text-link">Tautan teks</button>
+      </div>
+      <div class="ds-row">
+        <button type="button" class="btn btn-primary btn-lg">Preview artikel</button>
+        <button type="button" class="btn btn-secondary btn-lg">Batal</button>
+        <button type="button" class="btn btn-tonal btn-lg">Buka DOI ↗</button>
+        <button type="button" class="btn btn-danger btn-lg">Hapus akun</button>
+        <button type="button" class="round-icon-btn" aria-label="Simpan">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        </button>
+        <button type="button" class="circle-close" aria-label="Tutup">×</button>
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <h2 class="panel-title">Badge</h2>
+      <p class="f-hint">Warna mengikuti arti. Tingkat mutu yang sama selalu berwarna sama di badge, batang skor, dan grafik.</p>
+      <div class="ds-row">
+        <span class="badge badge-success">✓ Sangat Baik · 95</span>
+        <span class="badge badge-info">✓ Baik · 76</span>
+        <span class="badge badge-warning">! Perlu Dicek · 49</span>
+        <span class="badge badge-danger">✕ Kurang Bagus · 22</span>
+        <span class="badge badge-neutral">2024</span>
+        <span class="badge badge-aqua">SINTA 2</span>
+        <span class="badge badge-expired">SINTA 2</span>
+        <span class="badge badge-danger-solid">Ditarik</span>
+      </div>
+    </section>
+
+    <section class="panel-card">
+      <h2 class="panel-title">Kartu artikel</h2>
+      <article class="article-card">
+        <div class="ac-top">
+          <div class="ac-left">
+            <div class="j-thumb" data-kind="loading"><div class="j-thumb-loading"></div></div>
+            <div class="ac-titles">
+              <div class="ac-title-line">
+                <h3 class="ac-title">Pengaruh <mark>pola asuh</mark> orang tua terhadap perkembangan anak usia dini</h3>
+                <span class="badge badge-neutral">2025</span>
+                <span class="badge badge-aqua">SINTA 2</span>
+                <span class="badge badge-success">✓ Sangat Baik · 88</span>
+              </div>
+              <span class="ac-sub">Nama Jurnal · ISSN 0000-0000 · Penulis Satu, Penulis Dua</span>
+            </div>
+          </div>
+        </div>
+        <div class="ac-bottom">
+          <div class="reasons-row">
+            <span class="reason-item"><span class="reason-dot">✓</span>Frasa persis di judul</span>
+            <span class="reason-item"><span class="reason-dot">✓</span>Open Access (PDF)</span>
+          </div>
+          <div class="ac-bottom-actions">
+            <button type="button" class="btn btn-secondary">Kutip</button>
+            <button type="button" class="btn btn-secondary">Preview</button>
+            <button type="button" class="btn btn-primary">Lihat detail →</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <div class="ds-two">
+      <section class="panel-card">
+        <h2 class="panel-title">Formulir</h2>
+        <label class="account-field"><span>Nama pengguna</span><input type="text" class="text-input" placeholder="nama.anda" /></label>
+        <div class="f-group">
+          <span class="f-label">Peringkat SINTA</span>
+          <div class="sinta-grid" id="dsRanks"></div>
+          <p class="f-hint">Tidak dipilih berarti semua jurnal.</p>
+        </div>
+        <div class="ds-row">
+          <button type="button" class="folder-chip active">Semua <span>12</span></button>
+          <button type="button" class="folder-chip">Skripsi Bab 2 <span>4</span></button>
+          <button type="button" class="folder-chip is-add">+ Folder</button>
+        </div>
+      </section>
+      <section class="panel-card">
+        <h2 class="panel-title">Pemberitahuan</h2>
+        <div class="inline-banner banner-note">Hasil diambil dari sumber lainnya.</div>
+        <div class="inline-banner banner-error"><span>Pencarian gagal. Coba lagi.</span></div>
+        <div class="retraction-box is-retracted"><strong>Artikel ini sudah ditarik.</strong><span>Jangan dipakai sebagai rujukan.</span></div>
+        <div class="retraction-box"><strong>Editor menyatakan keraguan atas artikel ini.</strong><span>Periksa pemberitahuannya sebelum mengutip.</span></div>
+      </section>
+    </div>
+
+    <div class="ds-two">
+      <section class="panel-card">
+        <h2 class="panel-title">Akun</h2>
+        <div class="ds-row">
+          <button type="button" class="profile-chip">
+            <span class="profile-avatar">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+              <span class="sync-dot"></span>
+            </span>
+            <span class="profile-meta"><strong>nama.anda</strong><span>250 token</span></span>
+          </button>
+        </div>
+        <div class="invite-box">
+          <p>Koleksi ini baru ada di browser ini. Masuk supaya tersimpan di akun Anda dan bisa dibuka di perangkat lain.</p>
+          <button type="button" class="btn btn-tonal btn-lg">Masuk</button>
+          <button type="button" class="btn btn-tonal btn-lg">Buat akun</button>
+        </div>
+        <button type="button" class="google-btn"><img src="/google.svg" width="18" height="18" alt="" />Lanjutkan dengan Google</button>
+        <p class="or-line">atau dengan email</p>
+      </section>
+      <section class="panel-card">
+        <h2 class="panel-title">Paket token</h2>
+        <p class="wallet-balance"><strong>250</strong> token</p>
+        <div class="pack-grid">
+          <button type="button" class="pack-btn"><strong>100 token</strong><span>Rp10.000</span></button>
+          <button type="button" class="pack-btn" disabled><strong>250 token</strong><span>Rp25.000</span></button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/design.js"></script>
+</body>
+</html>

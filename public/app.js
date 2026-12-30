@@ -1,9 +1,15 @@
+import {
+  account, addFolder, addHistory, changePassword, deleteAccount, deleteFolder, library, onLibrary, openGoogle, removeHistory,
+  removeSaved, renameFolder, requestReset, saveArticle, signIn, signInMethods, signOut, startAccount, syncNow, unsyncedCount, updateSaved,
+} from '/library.js';
+import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } from '/wallet.js';
+
 (() => {
   'use strict';
 
-  const SAVED_KEY = 'jurnalscope_saved_v2';
   const COMPARE_KEY = 'jurnalscope_compare_v2';
   const THEME_KEY = 'jurnalscope_theme_v1';
+  const BILINGUAL_KEY = 'jurnallens_bilingual_v1';
   const CURRENT_YEAR = new Date().getFullYear();
 
   const ICONS = {
@@ -47,20 +53,26 @@
     hideLowQuality: false,
     results: [],
     filtered: [],
-    saved: [],
-    compareIds: [],
+    compared: [], // artikel yang dibandingkan, terpisah dari Tersimpan
     activeArticle: null,
+    detailStack: [], // artikel sebelumnya saat menelusuri paper serupa atau referensi
+    savedFolder: '', // '' semua, 'none' tanpa folder, selain itu id folder
+    editingFolder: null, // null, 'new', atau id folder yang sedang diganti namanya
+    retractions: new Map(), // status terbaru artikel tersimpan
     citeArticle: null,
     citeFormat: 'apa',
     eventSource: null,
     totalAvailable: null,
     currentKeyword: '',
+    translation: null,
   };
 
   const el = (id) => document.getElementById(id);
 
   el('sourcePills').innerHTML = PROVIDERS.map((p) => `<button type="button" class="source-pill" data-provider="${p.id}" title="${escapeHtml(p.hint)}">${p.label}</button>`).join('');
   el('drawerProviderGrid').innerHTML = PROVIDERS.map((p) => `<label class="f-pill-radio"><input type="radio" name="drawerProvider" value="${p.id}" /><span>${p.label}</span></label>`).join('');
+
+  el('sintaGrid').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<label class="f-pill-radio"><input type="checkbox" name="sinta" value="${n}" aria-label="SINTA ${n}" /><span>${n}</span></label>`).join('');
 
   const refs = {
     sourcePillsRow: el('sourcePills'),
@@ -83,8 +95,6 @@
     resetAllBtn: el('resetAllBtn'),
     openCompareBtn: el('openCompareBtn'),
     compareBadge: el('compareBadge'),
-    openVerifyBtn: el('openVerifyBtn'),
-    activeProviderLabel: el('activeProviderLabel'),
     progressBar: el('progressBar'),
     progressText: el('progressText'),
     progressStat: el('progressStat'),
@@ -208,6 +218,37 @@
     verifySubmitBtn: el('verifySubmitBtn'),
     verifyResult: el('verifyResult'),
     toast: el('toast'),
+    translationBar: el('translationBar'),
+    translationText: el('translationText'),
+    translationOffBtn: el('translationOffBtn'),
+    bilingualCheck: el('bilingualCheck'),
+    sintaChecks: document.querySelectorAll('input[name="sinta"]'),
+    accountBtn: el('accountBtn'),
+    accountBtnLabel: el('accountBtnLabel'),
+    accountBtnInfo: el('accountBtnInfo'),
+    savedInvite: el('savedInvite'),
+    accountDot: el('accountDot'),
+    accountModal: el('accountModal'),
+    accountHeading: el('accountHeading'),
+    accountBody: el('accountBody'),
+    closeAccountBtn: el('closeAccountBtn'),
+    historyDrawer: el('historyDrawer'),
+    historyList: el('historyList'),
+    closeHistoryBtn: el('closeHistoryBtn'),
+    clearHistoryBtn: el('clearHistoryBtn'),
+    savedFolders: el('savedFolders'),
+    folderForm: el('folderForm'),
+    folderNameInput: el('folderNameInput'),
+    folderCancelBtn: el('folderCancelBtn'),
+    detailBackBtn: el('detailBackBtn'),
+    drawerRetraction: el('drawerRetraction'),
+    drawerLibrary: el('drawerLibrary'),
+    summaryBox: el('summaryBox'),
+    summaryRedoBtn: el('summaryRedoBtn'),
+    similarDetails: el('similarDetails'),
+    referencesDetails: el('referencesDetails'),
+    previewRetraction: el('previewRetraction'),
+    citeRetraction: el('citeRetraction'),
   };
 
   let toastTimer = null;
@@ -244,12 +285,52 @@
     return '?';
   }
 
+  // Tingkat mutu selalu memakai warna status yang sama: badge, batang skor, dan grafik (lihat DESIGN.md)
+  const TIER_BADGE = { excellent: 'badge-success', good: 'badge-info', caution: 'badge-warning', low: 'badge-danger' };
+
   function qualityBadge(v, clickable = true) {
     if (!v) return '';
     const tier = v.tier || 'unknown';
     const label = v.label || 'Belum Ada Skor';
     const score = typeof v.score === 'number' ? ` · ${v.score}` : '';
-    return `<span class="q-badge q-${escapeHtml(tier)}" ${clickable ? `data-verify-q="${escapeHtml(v.issn || v.name || '')}"` : ''}>${qualityIcon(tier)} ${escapeHtml(label)}${score}</span>`;
+    return `<span class="badge ${TIER_BADGE[tier] || 'badge-neutral'}" ${clickable ? `data-verify-q="${escapeHtml(v.issn || v.name || '')}"` : ''}>${qualityIcon(tier)} ${escapeHtml(label)}${score}</span>`;
+  }
+
+  function sintaBadge(sinta) {
+    if (!sinta) return '';
+    const status = sinta.expired ? `Di SK terakhir yang kami punya, masa berlakunya sampai ${sinta.until}` : `Berlaku sampai ${sinta.until}`;
+    return `<span class="badge ${sinta.expired ? 'badge-expired' : 'badge-aqua'}" title="${status}">SINTA ${sinta.rank}</span>`;
+  }
+
+  // Hitungan jurnal yang peringkat SINTA-nya setara nilai 60 ke atas dan masih berlaku.
+  const isTrustedSinta = (sinta) => Boolean(sinta) && !sinta.expired && sinta.rank <= 3;
+
+  const formatDate = (iso) => new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  const RETRACTION = {
+    retracted: { label: 'Ditarik', title: 'Artikel ini sudah ditarik', advice: 'Jangan dipakai sebagai rujukan, kecuali untuk membahas penarikannya.' },
+    concern: { label: 'Diragukan', title: 'Editor menyatakan keraguan atas artikel ini', advice: 'Periksa pemberitahuannya sebelum mengutip.' },
+    corrected: { label: 'Ada koreksi', title: 'Artikel ini punya koreksi resmi', advice: 'Pastikan Anda memakai versi yang sudah dikoreksi.' },
+  };
+
+  const retractionOf = (a) => state.retractions.get(a.id) || a.retraction || null;
+
+  /** Koreksi biasa cukup disebut di detail; label di kartu hanya untuk yang mengubah boleh-tidaknya dikutip. */
+  function retractionBadge(retraction, { withCorrections = false } = {}) {
+    const info = RETRACTION[retraction?.status];
+    if (!info || (retraction.status === 'corrected' && !withCorrections)) return '';
+    return `<span class="badge ${retraction.status === 'retracted' ? 'badge-danger-solid' : 'badge-warning'}" title="${info.title}">${info.label}</span>`;
+  }
+
+  function retractionBox(retraction) {
+    const info = RETRACTION[retraction?.status];
+    if (!info) return '';
+    const notice = retraction.notice ? ` <a href="https://doi.org/${encodeURI(retraction.notice)}" target="_blank" rel="noopener">Baca pemberitahuannya ↗</a>` : '';
+    return `<div class="retraction-box is-${retraction.status}" role="note">
+      <strong>${info.title}${retraction.date ? ` pada ${formatDate(retraction.date)}` : ''}.</strong>
+      <span>${info.advice}${notice}</span>
+      ${retraction.reason ? `<span class="retraction-reason">Alasan tercatat: ${escapeHtml(retraction.reason)}</span>` : ''}
+    </div>`;
   }
 
   function journalColor(name) {
@@ -379,6 +460,21 @@
     });
   }
 
+  /** Membaca jawaban server yang dikirim bertahap, satu JSON per baris. */
+  async function* readLines(res) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) if (line) yield JSON.parse(line);
+    }
+  }
+
   async function loadCovers() {
     const items = [...coverQueue.values()];
     coverQueue.clear();
@@ -391,33 +487,25 @@
         body: JSON.stringify({ items }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop();
-        lines.filter(Boolean).forEach((line) => {
-          const found = JSON.parse(line);
-          setCover(found.key, found.id ? { url: `/api/cover/${found.id}`, kind: found.kind } : null);
-        });
-      }
+      for await (const found of readLines(res)) setCover(found.key, found.id ? { url: `/api/cover/${found.id}`, kind: found.kind } : null);
     } catch {
       /* koneksi putus: sisanya memakai sampul buatan di bawah */
     }
     items.forEach((i) => coverPending.has(i.key) && setCover(i.key, null));
   }
 
+  const COMMON_WORDS = new Set(['dan', 'dari', 'yang', 'pada', 'untuk', 'dengan', 'dalam', 'the', 'and', 'for', 'with', 'from']);
+
   function highlight(text, kw) {
     const safe = escapeHtml(text || '');
-    const tokens = String(kw || '').trim().split(/\s+/).filter((t) => t.length >= 2).slice(0, 5);
+    const tokens = [...new Set(String(kw || '').toLowerCase().split(/\s+/))].filter((t) => t.length >= 3 && !COMMON_WORDS.has(t)).slice(0, 8);
     if (!tokens.length) return safe;
     const re = new RegExp(`(${tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
     return safe.replace(re, '<mark>$1</mark>');
   }
+
+  /** Kata kunci beserta terjemahannya, untuk disorot di hasil. */
+  const searchedText = () => (state.translation ? `${state.translation.id} ${state.translation.en}` : state.currentKeyword);
 
   function detectIssn(str) {
     const c = String(str || '').trim().toUpperCase();
@@ -445,6 +533,7 @@
     if (refs.sidebar.classList.contains('open')) closeOverlays();
     if (nav === 'verify') return openVerifyModal();
     if (nav === 'saved') return openSavedDrawer();
+    if (nav === 'history') return openHistoryDrawer();
 
     state.nav = nav;
     refs.navItems.forEach((btn) => btn.classList.toggle('active', btn.dataset.nav === nav));
@@ -473,22 +562,43 @@
 
   // Storage
   function loadStorage() {
-    try { state.saved = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch { state.saved = []; }
-    try { state.compareIds = JSON.parse(localStorage.getItem(COMPARE_KEY) || '[]'); } catch { state.compareIds = []; }
+    state.compared = loadCompared();
     updateBadges();
   }
 
+  /** Versi lama hanya menyimpan ID dan menitipkan artikelnya di Tersimpan, jadi isinya diambil dari sana. */
+  function loadCompared() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(COMPARE_KEY) || '[]');
+      return stored.map((entry) => (typeof entry === 'string' ? library.find(entry) : entry)).filter((entry) => entry?.id);
+    } catch {
+      return [];
+    }
+  }
+
+  function setCompared(articles) {
+    state.compared = articles;
+    try {
+      localStorage.setItem(COMPARE_KEY, JSON.stringify(articles));
+    } catch {
+      showToast('Penyimpanan browser penuh. Perbandingan ini hilang bila halaman ditutup.');
+    }
+    updateBadges();
+    renderCards();
+  }
+
+  const isCompared = (id) => state.compared.some((a) => a.id === id);
+
   function updateBadges() {
-    refs.navSavedCount.textContent = String(state.saved.length);
-    refs.navSavedCount.hidden = state.saved.length === 0;
-    refs.compareBadge.textContent = String(state.compareIds.length);
-    refs.compareBadge.hidden = state.compareIds.length === 0;
+    refs.navSavedCount.textContent = String(library.saved.length);
+    refs.navSavedCount.hidden = library.saved.length === 0;
+    refs.compareBadge.textContent = String(state.compared.length);
+    refs.compareBadge.hidden = state.compared.length === 0;
   }
 
   // Provider sync
   function setProvider(provider) {
     state.provider = provider;
-    refs.activeProviderLabel.textContent = PROVIDER_LABELS[provider] || provider;
     refs.providerHint.textContent = PROVIDERS.find((p) => p.id === provider)?.hint || '';
     refs.sourcePills.forEach((p) => {
       const active = p.dataset.provider === provider;
@@ -608,7 +718,7 @@
               `<button type="button" class="ac-item" data-idx="${idx}"><strong>${escapeHtml(j.name)}</strong><span>${j.issn ? `ISSN ${escapeHtml(j.issn)}` : ''} ${j.publisher ? `· ${escapeHtml(j.publisher)}` : ''}</span></button>`
           )
           .join('')
-      : '<div class="loading-box" style="padding:10px">Tidak ditemukan</div>';
+      : '<div class="loading-box">Tidak ditemukan</div>';
     refs.journalDropdown.querySelectorAll('.ac-item').forEach((b) =>
       b.addEventListener('click', () => addJournal(list[Number(b.dataset.idx)]))
     );
@@ -703,7 +813,7 @@
             <span class="tj-info">
               <strong>${escapeHtml(j.name)}</strong>
               <span class="mono">ISSN ${escapeHtml(j.issn)}</span>
-              <span style="margin-top:3px">${v ? qualityBadge(v, false) : ''}</span>
+              <span>${v ? qualityBadge(v, false) : ''}</span>
             </span>
           </button>`;
       })
@@ -732,6 +842,10 @@
     if (state.activeField) {
       chips.push(`<span class="active-chip">Bidang: ${escapeHtml(state.activeField.name)} <button type="button" data-rmf="1">×</button></span>`);
     }
+    const sinta = selectedSinta();
+    if (sinta.length) {
+      chips.push(`<span class="active-chip">SINTA ${sinta.join(', ')} <button type="button" data-rms="1" aria-label="Hapus filter SINTA">×</button></span>`);
+    }
     if (state.tierFilter) {
       chips.push(`<span class="active-chip">Kualitas: ${escapeHtml(state.tierFilter)} <button type="button" data-rmt="1">×</button></span>`);
     }
@@ -750,6 +864,13 @@
         state.activeField = null;
         renderActiveChips();
         renderFields();
+        startSearch();
+      })
+    );
+    refs.activeChipsRow.querySelectorAll('[data-rms]').forEach((b) =>
+      b.addEventListener('click', () => {
+        setSinta([]);
+        renderActiveChips();
         startSearch();
       })
     );
@@ -786,7 +907,7 @@
     }
     const years = [...yearMap.keys()].sort((a, b) => a - b).slice(-10);
     if (!years.length) {
-      refs.yearChart.innerHTML = '<div class="loading-box" style="width:100%">Grafik muncul setelah hasil tersedia</div>';
+      refs.yearChart.innerHTML = '<div class="loading-box">Grafik muncul setelah hasil tersedia</div>';
     } else {
       const maxVal = Math.max(1, ...years.map((y) => yearMap.get(y)));
       refs.yearChart.innerHTML = years
@@ -820,10 +941,10 @@
     refs.distVerifiedLabel.textContent = `${scores.length} terindeks`;
 
     const tiers = [
-      { key: 'excellent', label: 'Sangat Baik (≥80)', color: '#1bb6d6', count: state.results.filter((i) => i.verification?.tier === 'excellent').length },
-      { key: 'good', label: 'Baik (60–79)', color: '#2f7fc4', count: state.results.filter((i) => i.verification?.tier === 'good').length },
-      { key: 'caution', label: 'Perlu Dicek (40–59)', color: '#3bb8a6', count: state.results.filter((i) => i.verification?.tier === 'caution').length },
-      { key: 'low', label: 'Kurang Bagus (<40)', color: '#10212e', count: state.results.filter((i) => i.verification?.tier === 'low' || i.verification?.tier === 'unknown').length },
+      { key: 'excellent', label: 'Sangat Baik (≥80)', color: 'var(--success)', count: state.results.filter((i) => i.verification?.tier === 'excellent').length },
+      { key: 'good', label: 'Baik (60–79)', color: 'var(--info)', count: state.results.filter((i) => i.verification?.tier === 'good').length },
+      { key: 'caution', label: 'Perlu Dicek (40–59)', color: 'var(--warning)', count: state.results.filter((i) => i.verification?.tier === 'caution').length },
+      { key: 'low', label: 'Kurang Bagus (<40)', color: 'var(--danger)', count: state.results.filter((i) => i.verification?.tier === 'low' || i.verification?.tier === 'unknown').length },
     ];
     const base = Math.max(1, state.results.length);
     const peakPct = Math.round((Math.max(0, ...tiers.map((t) => t.count)) / base) * 100);
@@ -858,6 +979,56 @@
     refs.progressBar.hidden = !active;
   }
 
+  const selectedSinta = () => [...refs.sintaChecks].filter((c) => c.checked).map((c) => Number(c.value));
+  const setSinta = (ranks) => refs.sintaChecks.forEach((c) => (c.checked = ranks.includes(Number(c.value))));
+
+  const radioValue = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value || '0';
+  const setRadio = (name, value) => document.querySelectorAll(`input[name="${name}"]`).forEach((input) => (input.checked = input.value === String(value)));
+
+  /** Isian formulir pencarian, untuk riwayat. */
+  function readSearch() {
+    return {
+      provider: state.provider,
+      keyword: refs.keywordInput.value.trim(),
+      journals: state.selectedJournals.map(({ id, name, issn, publisher }) => ({ id, name, issn, publisher })),
+      journalText: refs.journalInput.value.trim(),
+      field: state.activeField?.id || null,
+      url: state.provider === 'ojs' ? refs.ojsUrlInput.value.trim() : '',
+      yearFrom: refs.yearFromInput.value,
+      yearTo: refs.yearToInput.value,
+      sinta: selectedSinta(),
+      minQuality: radioValue('minQuality'),
+      minCitations: radioValue('minCitations'),
+      openAccess: refs.openAccessCheck.checked,
+      hasDoi: refs.hasDoiCheck.checked,
+      hasAbstract: refs.hasAbstractCheck.checked,
+      hasPdf: refs.hasPdfCheck.checked,
+      limit: refs.limitSelect.value,
+    };
+  }
+
+  function restoreSearch(search) {
+    setProvider(PROVIDER_LABELS[search.provider] ? search.provider : DEFAULT_PROVIDER);
+    refs.keywordInput.value = search.keyword;
+    state.selectedJournals = search.journals.map((j) => ({ ...j }));
+    refs.journalInput.value = search.journalText;
+    state.activeField = state.catalog.fieldsOfStudy.find((f) => f.id === search.field) || null;
+    refs.ojsUrlInput.value = search.url;
+    setYearRange(search.yearFrom, search.yearTo);
+    setSinta(search.sinta);
+    setRadio('minQuality', search.minQuality);
+    setRadio('minCitations', search.minCitations);
+    refs.openAccessCheck.checked = search.openAccess;
+    refs.hasDoiCheck.checked = search.hasDoi;
+    refs.hasAbstractCheck.checked = search.hasAbstract;
+    refs.hasPdfCheck.checked = search.hasPdf;
+    refs.limitSelect.value = search.limit;
+    state.tierFilter = null;
+    renderSelectedJournals();
+    renderFields();
+    renderTopJournals();
+  }
+
   function startSearch({ isShowcase = false } = {}) {
     if (state.eventSource) {
       state.eventSource.close();
@@ -865,13 +1036,15 @@
     }
     refs.errorBar.hidden = true;
     refs.noteBar.hidden = true;
+    refs.translationBar.hidden = true;
+    renderActiveChips();
 
+    const search = readSearch();
     const keyword = refs.keywordInput.value.trim();
     const yearFrom = refs.yearFromInput.value.trim();
     const yearTo = refs.yearToInput.value.trim();
     const limit = isShowcase ? '12' : refs.limitSelect.value;
-    const minCitations = document.querySelector('input[name="minCitations"]:checked')?.value || '0';
-    const minQuality = document.querySelector('input[name="minQuality"]:checked')?.value || '0';
+    const { minCitations, minQuality, sinta } = search;
     const sort = refs.sortSelect.value;
 
     const params = new URLSearchParams({
@@ -915,6 +1088,8 @@
     if (yearFrom) params.set('yearFrom', yearFrom);
     if (yearTo) params.set('yearTo', yearTo);
     if (Number(minQuality) > 0) params.set('minQuality', minQuality);
+    if (sinta.length && !isShowcase) params.set('sinta', sinta.join(','));
+    if (refs.bilingualCheck.checked && !isShowcase) params.set('bilingual', 'true');
     if (refs.hasDoiCheck.checked) params.set('hasDoi', 'true');
     if (refs.hasAbstractCheck.checked) params.set('hasAbstract', 'true');
     if (refs.hasPdfCheck.checked) params.set('hasPdf', 'true');
@@ -922,6 +1097,7 @@
     state.results = [];
     state.filtered = [];
     state.currentKeyword = keyword;
+    state.translation = null;
     state.totalAvailable = null;
     refs.quickFilterInput.value = '';
     refs.resultsHeading.textContent = isShowcase ? 'Artikel Pilihan Terverifikasi' : `Hasil: "${keyword || state.selectedJournals[0]?.name || 'Jurnal'}"`;
@@ -946,6 +1122,13 @@
       if (typeof info.totalAvailable === 'number') state.totalAvailable = info.totalAvailable;
     });
 
+    es.addEventListener('translation', (e) => {
+      state.translation = JSON.parse(e.data);
+      const { id, en, from } = state.translation;
+      refs.translationText.innerHTML = from === 'id' ? `Dicari juga dalam bahasa Inggris: <strong>${escapeHtml(en)}</strong>` : `Dicari juga dalam bahasa Indonesia: <strong>${escapeHtml(id)}</strong>`;
+      refs.translationBar.hidden = false;
+    });
+
     es.addEventListener('batch', (e) => {
       const payload = JSON.parse(e.data);
       if (payload.items?.length) {
@@ -966,6 +1149,7 @@
       state.eventSource = null;
       state.totalAvailable = summary.totalAvailable;
       setLoading(false);
+      if (!isShowcase) addHistory(search, summary.count);
       if (summary.note) {
         refs.noteText.textContent = summary.note;
         refs.noteBar.hidden = false;
@@ -995,7 +1179,7 @@
   }
 
   // Artikel dari indeks terkurasi tidak dianggap rendah hanya karena skor jurnalnya belum ada.
-  const isLowQuality = (i) => (i.verification?.score ?? (i.isCurated ? 100 : 0)) < 40;
+  const isLowQuality = (i) => !isTrustedSinta(i.sinta) && (i.verification?.score ?? (i.isCurated ? 100 : 0)) < 40;
 
   /** "Terverifikasi: DOAJ 12, PubMed 9" untuk pencarian gabungan, atau nama sumbernya saja. */
   function sourceSummary() {
@@ -1061,15 +1245,14 @@
       return;
     }
 
-    const kw = refs.quickFilterInput.value.trim() || state.currentKeyword;
+    const kw = refs.quickFilterInput.value.trim() || searchedText();
 
     refs.cardsContainer.innerHTML = items
       .map((item, idx) => {
         const authors = item.authors.length ? item.authors.slice(0, 3).join(', ') + (item.authors.length > 3 ? ` +${item.authors.length - 3}` : '') : 'Penulis tidak tersedia';
         const isOutdated = typeof item.year === 'number' && item.year < state.upToDateMinYear;
         const isFresh = typeof item.year === 'number' && item.year >= CURRENT_YEAR - 1;
-        const isSaved = state.saved.some((s) => s.id === item.id);
-        const isCompared = state.compareIds.includes(item.id);
+        const isSaved = Boolean(library.find(item.id));
         const reasons = [
           ...(item.indexes?.length ? [`Terindeks di ${item.indexes.join(', ')}`] : []),
           ...(item.matchReasons?.length ? item.matchReasons : ['Metadata terindeks']),
@@ -1083,16 +1266,18 @@
                 <div class="ac-titles">
                   <div class="ac-title-line">
                     <h3 class="ac-title" data-open="${idx}">${highlight(item.title, kw)}</h3>
-                    ${item.year ? `<span class="meta-pill">${escapeHtml(item.year)}</span>` : ''}
+                    ${retractionBadge(retractionOf(item))}
+                    ${item.year ? `<span class="badge badge-neutral">${escapeHtml(item.year)}</span>` : ''}
+                    ${sintaBadge(item.sinta)}
                     ${qualityBadge(item.verification)}
-                    ${isOutdated ? `<span class="fresh-badge fresh-outdated">Kurang Up-to-Date</span>` : isFresh ? `<span class="fresh-badge fresh-new">Up-to-Date</span>` : ''}
+                    ${isOutdated ? `<span class="badge badge-danger">Kurang Up-to-Date</span>` : isFresh ? `<span class="badge badge-success">Up-to-Date</span>` : ''}
                   </div>
                   <div class="ac-sub">${escapeHtml(item.journal || 'Jurnal')}${item.issn ? ` · ISSN ${escapeHtml(item.issn)}` : ''} · ${escapeHtml(authors)}</div>
                 </div>
               </div>
               <div class="ac-right">
                 <span class="cite-stat">Sitasi: <strong>${typeof item.citations === 'number' ? item.citations.toLocaleString('id-ID') : '—'}</strong></span>
-                <button type="button" class="round-icon-btn${isCompared ? ' active' : ''}" data-cmp="${idx}" title="Bandingkan">
+                <button type="button" class="round-icon-btn${isCompared(item.id) ? ' active' : ''}" data-cmp="${idx}" title="Bandingkan">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg>
                 </button>
                 <button type="button" class="round-icon-btn${isSaved ? ' active' : ''}" data-save="${idx}" title="Simpan">
@@ -1109,15 +1294,15 @@
                   .join('')}
               </div>
               <div class="ac-bottom-actions">
-                <button type="button" class="cite-btn" data-cite-open="${idx}" title="Kutip artikel ini">
+                <button type="button" class="btn btn-secondary" data-cite-open="${idx}" title="Kutip artikel ini">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.6 5.4C6.2 6.6 4 9.7 4 13.4V19h6.6v-6.6H7.4c.1-2 1.3-3.4 3.3-4.1L9.6 5.4Zm10 0c-3.4 1.2-5.6 4.3-5.6 8V19H20v-6.6h-3.4c.1-2 1.3-3.4 3.3-4.1l-.3-2.9Z"/></svg>
                   Kutip
                 </button>
-                <button type="button" class="cite-btn" data-preview="${idx}" title="Baca artikel di sini">
+                <button type="button" class="btn btn-secondary" data-preview="${idx}" title="Baca artikel di sini">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
                   Preview
                 </button>
-                <button type="button" class="detail-btn" data-open="${idx}">Lihat detail →</button>
+                <button type="button" class="btn btn-primary" data-open="${idx}">Lihat detail →</button>
               </div>
             </div>
           </article>`;
@@ -1141,36 +1326,15 @@
     );
     refs.cardsContainer.querySelectorAll('[data-save]').forEach((b) =>
       b.addEventListener('click', () => {
-        const it = items[Number(b.dataset.save)];
-        const idx = state.saved.findIndex((s) => s.id === it.id);
-        if (idx >= 0) {
-          state.saved.splice(idx, 1);
-          showToast('Dihapus dari tersimpan.');
-        } else {
-          state.saved.unshift(it);
-          showToast('Disimpan ke koleksi.');
-        }
-        localStorage.setItem(SAVED_KEY, JSON.stringify(state.saved));
-        updateBadges();
-        renderCards();
+        toggleSaved(items[Number(b.dataset.save)]);
       })
     );
     refs.cardsContainer.querySelectorAll('[data-cmp]').forEach((b) =>
       b.addEventListener('click', () => {
         const it = items[Number(b.dataset.cmp)];
-        const idx = state.compareIds.indexOf(it.id);
-        if (idx >= 0) state.compareIds.splice(idx, 1);
-        else {
-          if (state.compareIds.length >= 4) return showToast('Maksimal 4 artikel.');
-          state.compareIds.push(it.id);
-          if (!state.saved.some((s) => s.id === it.id)) {
-            state.saved.push(it);
-            localStorage.setItem(SAVED_KEY, JSON.stringify(state.saved));
-          }
-        }
-        localStorage.setItem(COMPARE_KEY, JSON.stringify(state.compareIds));
-        updateBadges();
-        renderCards();
+        if (isCompared(it.id)) return setCompared(state.compared.filter((a) => a.id !== it.id));
+        if (state.compared.length >= 4) return showToast('Maksimal 4 artikel.');
+        setCompared([...state.compared, it]);
       })
     );
   }
@@ -1318,6 +1482,7 @@
       a.issn ? `  issn = {${a.issn}},` : '',
       a.doi ? `  doi = {${a.doi}},` : '',
       a.doi ? `  url = {https://doi.org/${a.doi}},` : safeHref(a.url) ? `  url = {${a.url}},` : '',
+      retractionOf(a)?.status === 'retracted' ? '  note = {Artikel ini sudah ditarik (retracted)},' : '',
       '}',
     ];
     return lines.filter(Boolean).join('\n');
@@ -1339,6 +1504,7 @@
       a.doi ? `DO  - ${a.doi}` : '',
       a.doi ? `UR  - https://doi.org/${a.doi}` : safeHref(a.url) ? `UR  - ${a.url}` : '',
       ...(a.keywords || []).slice(0, 6).map((k) => `KW  - ${k}`),
+      retractionOf(a)?.status === 'retracted' ? 'N1  - Artikel ini sudah ditarik (retracted)' : '',
       'ER  -',
     ];
     return lines.filter(Boolean).join('\n');
@@ -1370,6 +1536,8 @@
     refs.filterDrawer.hidden = true;
     refs.detailDrawer.hidden = true;
     refs.savedDrawer.hidden = true;
+    refs.historyDrawer.hidden = true;
+    refs.accountModal.hidden = true;
     refs.compareModal.hidden = true;
     refs.verifyModal.hidden = true;
     refs.citeModal.hidden = true;
@@ -1386,6 +1554,7 @@
 
   const MAX_AUTHORS_SHOWN = 6;
 
+  const rupiah = (n) => `Rp${n.toLocaleString('id-ID')}`;
   const formatNumber = (n) => (typeof n === 'number' ? n.toLocaleString('id-ID') : '—');
 
   function miniStat(label, value) {
@@ -1416,23 +1585,29 @@
     refs.drawerAuthors.append(more);
   }
 
-  function openDetail(a) {
+  function openDetail(a, { stack = [] } = {}) {
     state.activeArticle = a;
+    state.detailStack = stack;
     closeOverlays();
+    refs.detailBackBtn.hidden = !stack.length;
     refs.drawerThumb.innerHTML = thumbHtml(a);
     refs.drawerBadges.innerHTML = [
-      `<span class="meta-pill">${escapeHtml(PROVIDER_LABELS[a.source] || a.source || '')}</span>`,
+      retractionBadge(retractionOf(a), { withCorrections: true }),
+      `<span class="badge badge-neutral">${escapeHtml(PROVIDER_LABELS[a.source] || a.source || '')}</span>`,
+      sintaBadge(a.sinta),
       qualityBadge(a.verification, false),
     ].join('');
+    refs.drawerRetraction.innerHTML = retractionBox(retractionOf(a));
     refs.drawerJournal.textContent = [a.journal, a.year].filter(Boolean).join(' · ');
     refs.drawerTitle.textContent = a.title;
     renderDrawerAuthors(a.authors);
 
     const doiHref = a.doi ? `https://doi.org/${encodeURIComponent(a.doi)}` : safeHref(a.url);
     const pdfHref = safeHref(a.pdfUrl);
-    refs.drawerActions.innerHTML = `<button type="button" class="btn-primary-grad">Preview artikel</button>${doiHref ? `<a class="soft-cta-pill" href="${doiHref}" target="_blank" rel="noopener">${a.doi ? 'Buka DOI' : 'Buka artikel'} ↗</a>` : ''}${pdfHref ? `<a class="soft-cta-pill" href="${pdfHref}" target="_blank" rel="noopener">Unduh PDF ↗</a>` : ''}`;
+    refs.drawerActions.innerHTML = `<button type="button" class="btn btn-primary btn-lg">Preview artikel</button>${doiHref ? `<a class="btn btn-tonal btn-lg" href="${doiHref}" target="_blank" rel="noopener">${a.doi ? 'Buka DOI' : 'Buka artikel'} ↗</a>` : ''}${pdfHref ? `<a class="btn btn-tonal btn-lg" href="${pdfHref}" target="_blank" rel="noopener">Unduh PDF ↗</a>` : ''}`;
 
     refs.drawerActions.querySelector('button').addEventListener('click', () => openPreview(a));
+    showGarudaLink(a);
 
     const [pageStart, pageEnd] = String(a.pages || '').split(/[-–]/);
     const pages = pageEnd && pageEnd !== pageStart ? `${pageStart}–${pageEnd}` : pageStart;
@@ -1441,6 +1616,7 @@
       ['DOI', a.doi],
       ['ISSN', a.issn],
       ['Indeks', (a.indexes || []).join(', ')],
+      ['SINTA', a.sinta ? sintaText(a.sinta) : ''],
       ['Terbitan', volume],
       ['Sitasi', typeof a.citations === 'number' ? formatNumber(a.citations) : ''],
     ]
@@ -1463,11 +1639,16 @@
       : '<span class="f-hint">Skor belum tersedia karena jurnal ini tidak ditemukan di OpenAlex.</span>';
 
     refs.drawerReasons.innerHTML = (a.matchReasons || ['Cocok pencarian']).map((r) => `<span class="reason-item"><span class="reason-dot">✓</span><span>${escapeHtml(r)}</span></span>`).join('');
-    refs.drawerAbstract.innerHTML = a.abstract ? highlight(a.abstract, state.currentKeyword) : '<em>Abstrak tidak tersedia.</em>';
+    refs.drawerAbstract.innerHTML = a.abstract ? highlight(a.abstract, searchedText()) : '<em>Abstrak tidak tersedia.</em>';
     if (a.keywords?.length) {
-      refs.drawerKeywords.innerHTML = a.keywords.map((k) => `<span class="meta-pill">${escapeHtml(k)}</span>`).join('');
+      refs.drawerKeywords.innerHTML = a.keywords.map((k) => `<span class="badge badge-neutral">${escapeHtml(k)}</span>`).join('');
       refs.drawerKeywordsWrap.hidden = false;
     } else refs.drawerKeywordsWrap.hidden = true;
+
+    renderSummary();
+    renderDrawerLibrary();
+    resetLookup(refs.similarDetails);
+    resetLookup(refs.referencesDetails);
 
     syncCiteTabs();
     renderCiteBox();
@@ -1475,6 +1656,274 @@
     refs.detailDrawer.hidden = false;
     refs.detailDrawer.querySelector('.drawer-body').scrollTop = 0;
   }
+
+  const sintaText = (sinta) => `SINTA ${sinta.rank}, ${sinta.expired ? `tercatat sampai ${sinta.until}` : `berlaku sampai ${sinta.until}`}`;
+
+  // --- Tautan Garuda ---
+  async function showGarudaLink(a) {
+    const add = (url) => refs.drawerActions.insertAdjacentHTML('beforeend', `<a class="btn btn-tonal btn-lg" href="${escapeHtml(url)}" target="_blank" rel="noopener">Lihat di GARUDA ↗</a>`);
+    const known = a.garudaUrl ?? (/^garuda:\d+$/.test(a.id) ? `https://garuda.kemdiktisaintek.go.id/documents/detail/${a.id.slice(7)}` : undefined);
+    if (known !== undefined) return safeHref(known) && add(known);
+    try {
+      const res = await fetch(`/api/garuda?${new URLSearchParams({ doi: a.doi || '', title: a.title })}`);
+      if (!res.ok) return;
+      a.garudaUrl = (await res.json()).url;
+      if (safeHref(a.garudaUrl) && state.activeArticle === a) add(a.garudaUrl);
+    } catch {
+      /* tautan tambahan; tanpa koneksi cukup tidak ditampilkan */
+    }
+  }
+
+  // --- Rangkuman AI ---
+  const summaries = new Map(); // id artikel → { text, basis, status, error, busy }
+
+  /** Markdown sederhana (judul, butir, tebal); isinya sudah di-escape lebih dulu. */
+  function summaryHtml(text) {
+    const inline = (line) => escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    let html = '';
+    let inList = false;
+    for (const line of text.split('\n').map((l) => l.trim())) {
+      const bullet = line.match(/^[-*]\s+(.*)/);
+      if (inList && !bullet) html += '</ul>';
+      if (bullet && !inList) html += '<ul>';
+      inList = Boolean(bullet);
+      if (bullet) html += `<li>${inline(bullet[1])}</li>`;
+      else if (/^#+\s/.test(line)) html += `<h4>${inline(line.replace(/^#+\s*/, ''))}</h4>`;
+      else if (line) html += `<p>${inline(line)}</p>`;
+    }
+    return inList ? `${html}</ul>` : html;
+  }
+
+  const SUMMARY_FIX = {
+    login: '<button type="button" class="btn btn-primary" data-summary-account>Masuk atau buat akun</button>',
+    balance: '<button type="button" class="btn btn-primary" data-summary-account>Isi token</button>',
+  };
+
+  function quoteHtml({ quote, previous }) {
+    const { tokens, balance, basis, pages, reason } = quote;
+    const source = basis === 'pdf' ? `dari PDF lengkap (${pages} halaman)` : `dari abstraknya saja karena ${escapeHtml(reason)}`;
+    const isEnough = balance >= tokens;
+    return `<p class="account-text">Rangkuman ${source}: <strong>${formatNumber(tokens)} token</strong> (${rupiah(tokens * wallet.tokenPrice)}). Saldo Anda ${formatNumber(balance)} token${isEnough ? '' : ', belum cukup'}.</p>
+      <div class="account-actions">
+        ${isEnough ? `<button type="button" class="btn btn-primary" data-summary-agree>Buat, pakai ${formatNumber(tokens)} token</button>` : SUMMARY_FIX.balance}
+        ${previous ? '<button type="button" class="btn btn-tonal" data-summary-cancel>Batal</button>' : ''}
+      </div>`;
+  }
+
+  function renderSummary() {
+    const summary = summaries.get(state.activeArticle?.id);
+    refs.summaryRedoBtn.hidden = !summary?.text || summary.busy;
+    if (summary?.quote) {
+      refs.summaryBox.innerHTML = quoteHtml(summary);
+      return;
+    }
+    if (!summary) {
+      refs.summaryBox.innerHTML = `<p class="f-hint">Dibuat Claude dari PDF lengkapnya bila tersedia, atau dari abstraknya.${wallet.enabled ? ' Harganya ditampilkan dulu sebelum dibuat.' : ''}</p><button type="button" class="btn btn-tonal" data-summarize>Rangkum artikel ini</button>`;
+      return;
+    }
+    const basis = summary.basis === 'pdf'
+      ? `Dirangkum dari PDF lengkap (${summary.pages} halaman).`
+      : `Dirangkum dari abstraknya saja karena ${escapeHtml(summary.reason || 'PDF-nya tidak tersedia')}.`;
+    const setup = '<span class="f-hint">Pemilik server bisa mengaktifkannya dengan masuk lewat <code>ant auth login</code> atau mengisi <code>ANTHROPIC_API_KEY</code> di file <code>.env</code>. Langkahnya ada di README.</span>';
+    refs.summaryBox.innerHTML = [
+      summary.busy ? `<div class="preview-status" role="status"><span class="chip-spinner"></span><span>${escapeHtml(summary.status)}</span></div>` : '',
+      summary.text ? `<div class="summary-text">${summaryHtml(summary.text)}</div>` : '',
+      summary.text && !summary.busy && !summary.error ? `<p class="f-hint">${basis} AI bisa keliru, jadi cocokkan dengan naskah aslinya sebelum mengutip.</p>` : '',
+      summary.error ? `<p class="summary-error" role="alert">${escapeHtml(summary.error.message)}</p>${summary.error.code === 'setup' ? setup : ''}${SUMMARY_FIX[summary.error.code] || '<button type="button" class="btn btn-tonal" data-summarize>Coba lagi</button>'}` : '',
+    ].join('');
+  }
+
+  /** Tetap berjalan walau detailnya ditutup; hasilnya muncul saat artikel dibuka lagi. */
+  async function summarize(a, { refresh = false, agreedTokens = null } = {}) {
+    const before = summaries.get(a.id);
+    const summary = { text: '', status: 'Menyiapkan…', busy: true, error: null, quote: null, refresh, previous: before?.text ? before : before?.previous };
+    summaries.set(a.id, summary);
+    const show = () => state.activeArticle?.id === a.id && renderSummary();
+    show();
+    let isDone = false;
+    try {
+      const { id, doi, title, authors, journal, year, abstract, pdfUrl, landingUrl } = a;
+      const res = await fetch('/api/summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, doi, title, authors, journal, year, abstract, pdfUrl, landingUrl, refresh, agreedTokens }),
+      });
+      if (!res.ok) throw new Error();
+      for await (const event of readLines(res)) {
+        if (event.type === 'status') summary.status = event.text;
+        else if (event.type === 'basis') Object.assign(summary, { basis: event.basis, reason: event.reason, pages: event.pages });
+        else if (event.type === 'text') summary.text += event.text;
+        else if (event.type === 'error') summary.error = event;
+        else if (event.type === 'quote') summary.quote = event;
+        else if (event.type === 'done') isDone = true;
+        if (event.balance !== undefined) setBalance(event.balance);
+        if (!summary.quote) show();
+      }
+    } catch {
+      /* ditangani di bawah */
+    }
+    if (!isDone && !summary.error && !summary.quote) summary.error = { message: 'Koneksi ke server terputus.' };
+    if (summary.error) summary.text = '';
+    summary.busy = false;
+    show();
+  }
+
+  // --- Paper serupa dan daftar referensi ---
+  const REFERENCES_SHOWN = 15;
+
+  function resetLookup(details) {
+    details.open = false;
+    details.dataset.state = '';
+    details.querySelector('.lookup-body').replaceChildren();
+    details.querySelector('summary').textContent = details === refs.similarDetails ? 'Paper serupa' : 'Daftar referensi';
+  }
+
+  async function loadLookup(details, path, render) {
+    const a = state.activeArticle;
+    const body = details.querySelector('.lookup-body');
+    details.dataset.state = 'loading';
+    body.innerHTML = '<div class="preview-status" role="status"><span class="chip-spinner"></span><span>Mencari…</span></div>';
+    let data = null;
+    let error = 'Tidak bisa terhubung ke server.';
+    try {
+      const res = await fetch(`${path}?${new URLSearchParams({ id: a.id || '', doi: a.doi || '', title: a.title })}`);
+      data = await res.json();
+      if (!res.ok) {
+        error = data.error;
+        data = null;
+      }
+    } catch {
+      data = null;
+    }
+    if (state.activeArticle !== a) return;
+    details.dataset.state = data ? 'loaded' : ''; // yang gagal dicoba lagi saat dibuka ulang
+    if (data) render(body, data);
+    else body.innerHTML = `<p class="f-hint">${escapeHtml(error)}</p>`;
+  }
+
+  const deeper = () => ({ stack: [...state.detailStack, state.activeArticle] });
+
+  function renderSimilar(body, { source, items }) {
+    body.innerHTML = `${items
+      .map(
+        (a, i) => `<div class="lookup-item">
+          <button type="button" class="lookup-title" data-similar="${i}">${escapeHtml(a.title)}</button>
+          <span class="f-hint">${escapeHtml([a.authors[0] && `${a.authors[0]}${a.authors.length > 1 ? ' dkk.' : ''}`, a.year, a.journal].filter(Boolean).join(' · '))}</span>
+          <span class="lookup-badges">${retractionBadge(a.retraction)}${sintaBadge(a.sinta)}${qualityBadge(a.verification, false)}</span>
+        </div>`
+      )
+      .join('')}<p class="f-hint">Rekomendasi ${escapeHtml(source)}. Mutu jurnalnya beragam, jadi perhatikan skornya.</p>`;
+    body.querySelectorAll('[data-similar]').forEach((b) => b.addEventListener('click', () => openDetail(items[Number(b.dataset.similar)], deeper())));
+  }
+
+  function renderReferences(body, { source, items }) {
+    refs.referencesDetails.querySelector('summary').textContent = `Daftar referensi (${items.length})`;
+    const retracted = items.filter((r) => r.retraction?.status === 'retracted').length;
+    const row = (r, i) => {
+      const title = escapeHtml(r.title || r.text || r.doi);
+      return `<li class="lookup-item" ${i >= REFERENCES_SHOWN ? 'hidden' : ''}>
+        ${r.doi ? `<button type="button" class="lookup-title" data-ref="${i}">${title}</button>` : `<span class="lookup-title is-plain">${title}</span>`}
+        <span class="f-hint">${escapeHtml([r.authors, r.year, r.journal].filter(Boolean).join(' · '))}${r.doi ? ` <a href="https://doi.org/${encodeURI(r.doi)}" target="_blank" rel="noopener">DOI ↗</a>` : ''}</span>
+        ${r.retraction ? `<span class="lookup-badges">${retractionBadge(r.retraction, { withCorrections: true })}</span>` : ''}
+      </li>`;
+    };
+    body.innerHTML = `${retracted ? `<div class="retraction-box is-retracted"><strong>${retracted} referensi sudah ditarik.</strong></div>` : ''}
+      <ol class="lookup-list">${items.map(row).join('')}</ol>
+      ${items.length > REFERENCES_SHOWN ? `<button type="button" class="btn btn-tonal" data-all>Tampilkan semua ${items.length} referensi</button>` : ''}
+      <p class="f-hint">Data referensi dari ${escapeHtml(source)}.</p>`;
+    body.querySelector('[data-all]')?.addEventListener('click', (e) => {
+      body.querySelectorAll('li[hidden]').forEach((li) => (li.hidden = false));
+      e.currentTarget.remove();
+    });
+    body.querySelectorAll('[data-ref]').forEach((b) => b.addEventListener('click', () => openReference(items[Number(b.dataset.ref)], b)));
+  }
+
+  async function openReference({ doi }, button) {
+    const from = state.activeArticle;
+    button.disabled = true;
+    try {
+      const res = await fetch(`/api/article?${new URLSearchParams({ doi })}`);
+      if (!res.ok) throw new Error();
+      const found = await res.json();
+      if (state.activeArticle === from && !refs.detailDrawer.hidden) openDetail(found, deeper());
+    } catch {
+      showToast('Detailnya tidak ditemukan. Coba buka lewat tautan DOI.');
+    }
+    button.disabled = false;
+  }
+
+  // --- Folder dan catatan ---
+  const folderName = (id) => library.folders.find((f) => f.id === id)?.name || '';
+
+  function toggleSaved(a) {
+    const saved = library.find(a.id);
+    if (!saved) {
+      saveArticle(a);
+      showToast(account.user ? 'Disimpan ke akun Anda. Folder dan catatan bisa diatur di Tersimpan.' : 'Disimpan di browser ini. Masuk supaya tersimpan di akun Anda.');
+    } else if (!saved.note || window.confirm('Artikel ini punya catatan. Hapus dari Tersimpan beserta catatannya?')) {
+      removeSaved(a.id);
+      showToast('Dihapus dari Tersimpan.');
+    }
+  }
+
+  function libraryControls(item) {
+    return `<div class="lib-controls" data-lib="${escapeHtml(item.id)}">
+      <select class="text-input" data-lib-folder aria-label="Folder">
+        <option value="">Tanpa folder</option>
+        ${library.folders.map((f) => `<option value="${escapeHtml(f.id)}"${f.id === item.folderId ? ' selected' : ''}>${escapeHtml(f.name)}</option>`).join('')}
+        <option value="+">+ Folder baru…</option>
+      </select>
+      <form class="folder-form" data-lib-new hidden>
+        <input type="text" class="text-input" maxlength="60" placeholder="Nama folder baru" aria-label="Nama folder baru" />
+        <button type="submit" class="btn btn-primary btn-lg">Buat</button>
+      </form>
+      <textarea class="text-input lib-note" data-lib-note rows="2" maxlength="5000" placeholder="Tulis catatan…" aria-label="Catatan">${escapeHtml(item.note || '')}</textarea>
+    </div>`;
+  }
+
+  // Catatan disimpan sesaat setelah berhenti mengetik, atau saat kolomnya ditinggalkan.
+  const pendingNotes = new Map();
+  function saveNote(id) {
+    const entry = pendingNotes.get(id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    pendingNotes.delete(id);
+    updateSaved(id, { note: entry.note });
+  }
+
+  function bindLibraryControls(root) {
+    const idOf = (node) => node.closest('[data-lib]')?.dataset.lib;
+    root.addEventListener('change', (e) => {
+      const id = idOf(e.target);
+      if (e.target.matches('[data-lib-note]')) return saveNote(id);
+      if (!e.target.matches('[data-lib-folder]')) return;
+      if (e.target.value !== '+') return updateSaved(id, { folderId: e.target.value });
+      const form = e.target.closest('[data-lib]').querySelector('[data-lib-new]');
+      form.hidden = false;
+      form.querySelector('input').focus();
+    });
+    root.addEventListener('input', (e) => {
+      if (!e.target.matches('[data-lib-note]')) return;
+      const id = idOf(e.target);
+      clearTimeout(pendingNotes.get(id)?.timer);
+      pendingNotes.set(id, { note: e.target.value, timer: setTimeout(saveNote, 700, id) });
+    });
+    root.addEventListener('submit', (e) => {
+      if (!e.target.matches('[data-lib-new]')) return;
+      e.preventDefault();
+      const folderId = addFolder(e.target.querySelector('input').value);
+      if (folderId) updateSaved(idOf(e.target), { folderId });
+    });
+  }
+
+  function renderDrawerLibrary() {
+    const a = state.activeArticle;
+    const saved = a && library.find(a.id);
+    refs.drawerLibrary.innerHTML = saved
+      ? `${libraryControls(saved)}<button type="button" class="text-link" data-toggle-saved>Hapus dari Tersimpan</button>`
+      : '<button type="button" class="btn btn-tonal" data-toggle-saved>Simpan artikel ini</button>';
+  }
+
 
   function syncCiteTabs() {
     refs.citeTabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.cite === state.citeFormat));
@@ -1499,6 +1948,7 @@
     state.citeArticle = a;
     closeOverlays();
     refs.citeArticle.innerHTML = `${thumbHtml(a, 'j-thumb-sm')}<div class="cite-article-info"><strong>${escapeHtml(a.title)}</strong><span class="f-hint">${escapeHtml(a.journal || 'Jurnal')}${a.year ? ` · ${escapeHtml(a.year)}` : ''}${a.issn ? ` · ISSN ${escapeHtml(a.issn)}` : ''}</span></div>`;
+    refs.citeRetraction.innerHTML = retractionBox(retractionOf(a));
     syncCiteTabs();
     renderCiteModal();
     refs.backdrop.hidden = false;
@@ -1526,8 +1976,8 @@
         <h3>${escapeHtml(a.title)}</h3>
         <p class="drawer-authors">${escapeHtml(a.authors?.length ? a.authors.join(', ') : 'Penulis tidak tersedia')}</p>
         <h4>Abstrak</h4>
-        <p class="drawer-abstract">${a.abstract ? highlight(a.abstract, state.currentKeyword) : 'Abstrak tidak tersedia untuk artikel ini.'}</p>
-        ${a.keywords?.length ? `<div class="tags-wrap">${a.keywords.map((k) => `<span class="meta-pill">${escapeHtml(k)}</span>`).join('')}</div>` : ''}
+        <p class="drawer-abstract">${a.abstract ? highlight(a.abstract, searchedText()) : 'Abstrak tidak tersedia untuk artikel ini.'}</p>
+        ${a.keywords?.length ? `<div class="tags-wrap">${a.keywords.map((k) => `<span class="badge badge-neutral">${escapeHtml(k)}</span>`).join('')}</div>` : ''}
       </div>`;
     refs.previewBody.scrollTop = 0;
   }
@@ -1539,6 +1989,7 @@
     const { signal } = session.abort;
 
     refs.previewTitle.textContent = a.title;
+    refs.previewRetraction.innerHTML = retractionBox(retractionOf(a));
     refs.previewSub.textContent = [a.journal, a.year].filter(Boolean).join(' · ');
     const href = a.doi ? `https://doi.org/${encodeURIComponent(a.doi)}` : safeHref(a.url);
     refs.previewOpenLink.hidden = !href;
@@ -1626,44 +2077,427 @@
     showToast(ok ? `Kutipan ${style.label} disalin.` : 'Gagal menyalin — pilih teks kutipan secara manual.');
   }
 
+  const savedInFolder = () =>
+    library.saved.filter((a) => !state.savedFolder || (state.savedFolder === 'none' ? !folderName(a.folderId) : a.folderId === state.savedFolder));
+
+  function renderFolderBar() {
+    if (state.savedFolder && state.savedFolder !== 'none' && !folderName(state.savedFolder)) state.savedFolder = '';
+    const chip = (id, label, count) => `<button type="button" class="folder-chip${state.savedFolder === id ? ' active' : ''}" data-folder="${escapeHtml(id)}" aria-pressed="${state.savedFolder === id}">${escapeHtml(label)} <span>${count}</span></button>`;
+    const countIn = (id) => library.saved.filter((a) => a.folderId === id).length;
+    const isCustom = state.savedFolder && state.savedFolder !== 'none';
+    refs.savedFolders.innerHTML = [
+      chip('', 'Semua', library.saved.length),
+      ...library.folders.map((f) => chip(f.id, f.name, countIn(f.id))),
+      library.folders.length ? chip('none', 'Tanpa folder', library.saved.filter((a) => !folderName(a.folderId)).length) : '',
+      '<button type="button" class="folder-chip is-add" data-folder-new>+ Folder</button>',
+      isCustom ? '<span class="folder-tools"><button type="button" class="text-link" data-folder-rename>Ganti nama</button><button type="button" class="text-link" data-folder-delete>Hapus folder</button></span>' : '',
+    ].join('');
+  }
+
+  function renderSaved() {
+    renderFolderBar();
+    const items = savedInFolder();
+    const retracted = items.filter((a) => retractionOf(a)?.status === 'retracted').length;
+    refs.savedFooter.hidden = !items.length;
+    refs.clearSavedBtn.textContent = state.savedFolder ? 'Hapus isi folder' : 'Hapus semua';
+    refs.savedList.innerHTML = `${retracted ? `<div class="retraction-box is-retracted"><strong>${retracted} artikel di daftar ini sudah ditarik.</strong><span>Periksa sebelum mengutipnya.</span></div>` : ''}${
+      items.length
+        ? items
+            .map(
+              (a) => `<div class="saved-item">
+                <div class="saved-row">${thumbHtml(a, 'j-thumb-sm')}
+                  <div class="saved-info">
+                    <button type="button" class="lookup-title" data-os="${escapeHtml(a.id)}">${escapeHtml(a.title)}</button>
+                    <span class="f-hint">${escapeHtml([a.journal, a.year].filter(Boolean).join(' · '))}</span>
+                    <span class="lookup-badges">${retractionBadge(retractionOf(a))}${sintaBadge(a.sinta)}</span>
+                  </div>
+                  <button type="button" class="text-link" data-rs="${escapeHtml(a.id)}">Hapus</button>
+                </div>
+                ${libraryControls(a)}
+              </div>`
+            )
+            .join('')
+        : `<div class="loading-box">${library.saved.length ? 'Folder ini masih kosong.' : 'Belum ada artikel tersimpan.'}</div>`
+    }`;
+  }
+
   function openSavedDrawer() {
     closeOverlays();
-    refs.savedFooter.hidden = !state.saved.length;
-    refs.savedList.innerHTML = state.saved.length
-      ? state.saved.map((a, idx) => `<div class="saved-item"><div class="saved-row">${thumbHtml(a, 'j-thumb-sm')}<div class="saved-info"><strong data-os="${idx}">${escapeHtml(a.title)}</strong><span class="f-hint">${escapeHtml(a.journal || '')} · ${a.year || '—'}</span></div><button type="button" class="text-link" data-rs="${idx}">Hapus</button></div></div>`).join('')
-      : '<div class="loading-box">Belum ada artikel tersimpan.</div>';
-    refs.savedList.querySelectorAll('[data-os]').forEach((n) => n.addEventListener('click', () => openDetail(state.saved[Number(n.dataset.os)])));
-    refs.savedList.querySelectorAll('[data-rs]').forEach((n) => n.addEventListener('click', () => {
-      state.saved.splice(Number(n.dataset.rs), 1);
-      localStorage.setItem(SAVED_KEY, JSON.stringify(state.saved));
-      updateBadges();
-      renderCards();
-      openSavedDrawer();
-    }));
+    editFolder(null);
+    renderSaved();
+    checkSavedRetractions();
     refs.backdrop.hidden = false;
     refs.savedDrawer.hidden = false;
   }
 
+  function editFolder(id) {
+    state.editingFolder = id;
+    refs.folderForm.hidden = !id;
+    refs.folderNameInput.value = id && id !== 'new' ? folderName(id) : '';
+    if (id) refs.folderNameInput.focus();
+  }
+
+  /** Artikel bisa ditarik setelah disimpan, jadi statusnya selalu ditanyakan ulang. */
+  async function checkSavedRetractions() {
+    if (!library.saved.length) return;
+    try {
+      const items = library.saved.map(({ id, doi, title }) => ({ id, doi, title }));
+      const res = await fetch('/api/retractions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
+      const { found } = await res.json();
+      state.retractions = new Map(Object.entries(found));
+      if (state.retractions.size) refreshLibraryViews();
+    } catch {
+      /* tetap memakai status saat artikel disimpan */
+    }
+  }
+
+  // --- Riwayat ---
+  function historyText({ search }) {
+    const journals = search.journals.map((j) => j.name).join(', ') || search.journalText;
+    const field = state.catalog.fieldsOfStudy.find((f) => f.id === search.field)?.name;
+    const title = search.keyword || journals || field || search.url;
+    const detail = [
+      PROVIDER_LABELS[search.provider],
+      search.keyword && journals,
+      search.keyword && field,
+      `${search.yearFrom}–${search.yearTo}`,
+      search.sinta.length && `SINTA ${search.sinta.join(', ')}`,
+      Number(search.minQuality) > 0 && `skor ≥${search.minQuality}`,
+      Number(search.minCitations) > 0 && `sitasi ≥${search.minCitations}`,
+    ].filter(Boolean).join(' · ');
+    return { title, detail };
+  }
+
+  const formatWhen = (time) => new Date(time).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  function renderHistory() {
+    refs.clearHistoryBtn.hidden = !library.history.length;
+    refs.historyList.innerHTML = library.history.length
+      ? library.history
+          .map((entry) => {
+            const { title, detail } = historyText(entry);
+            return `<div class="saved-item"><div class="saved-row">
+              <div class="saved-info">
+                <button type="button" class="lookup-title" data-rerun="${escapeHtml(entry.id)}">${escapeHtml(title)}</button>
+                <span class="f-hint">${escapeHtml(detail)}</span>
+                <span class="f-hint">${formatWhen(entry.at)} · ${entry.count} artikel</span>
+              </div>
+              <button type="button" class="text-link" data-forget="${escapeHtml(entry.id)}" aria-label="Hapus ${escapeHtml(title)} dari riwayat">Hapus</button>
+            </div></div>`;
+          })
+          .join('')
+      : '<div class="loading-box">Pencarian Anda akan muncul di sini.</div>';
+  }
+
+  function openHistoryDrawer() {
+    closeOverlays();
+    renderHistory();
+    refs.backdrop.hidden = false;
+    refs.historyDrawer.hidden = false;
+  }
+
+  // --- Akun ---
+  /** 'login', 'register', 'forgot', lalu 'code' (kode pendaftaran) atau 'reset' (kode dan kata sandi baru). */
+  let accountMode = 'login';
+  let accountDraft = {}; // isian yang dibawa antarlangkah
+  let walletOwner;
+
+  function accountStatusText() {
+    if (account.status === 'syncing') return 'Menyinkronkan…';
+    if (account.status === 'offline') return account.error;
+    return account.syncedAt ? `Tersinkron pukul ${new Date(account.syncedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}.` : '';
+  }
+
+  const TOKEN_ENTRY = { summary: 'Rangkuman', topup: '', adjust: '' };
+
+  function walletHtml() {
+    if (!wallet.enabled || wallet.balance === null) return '';
+    const notice = {
+      off: 'Pembayaran belum diaktifkan di server ini. Untuk sementara, minta token ke pemilik server.',
+      sandbox: 'Mode uji coba: pembayarannya tidak memakai uang sungguhan.',
+    }[wallet.payment];
+    const packs = wallet.packages.map(({ tokens, price }) => `<button type="button" class="pack-btn" data-buy="${tokens}" ${wallet.payment === 'off' ? 'disabled' : ''}><strong>${formatNumber(tokens)} token</strong><span>${rupiah(price)}</span></button>`).join('');
+    const rows = wallet.history.map(({ kind, tokens, note, at }) => `<li><span>${escapeHtml([TOKEN_ENTRY[kind], note].filter(Boolean).join(': '))}<span class="f-hint">${formatWhen(at)}</span></span><strong>${tokens > 0 ? '+' : ''}${formatNumber(tokens)}</strong></li>`).join('');
+    return `<section class="wallet" aria-label="Token">
+        <p class="wallet-balance"><strong>${formatNumber(wallet.balance)}</strong> token</p>
+        <p class="account-text">Token dipakai untuk rangkuman AI: sekitar 10 token dari abstrak, atau 50 token dari PDF 20 halaman. Harga pastinya ditampilkan sebelum rangkuman dibuat.</p>
+        <div class="pack-grid">${packs}</div>
+        <p class="f-hint">${notice || 'Bayar dengan QRIS, GoPay, atau ShopeePay lewat Midtrans.'}</p>
+        <p class="summary-error" id="walletError" role="alert" hidden></p>
+        ${rows ? `<details class="lookup"><summary>Riwayat token</summary><ul class="wallet-history">${rows}</ul></details>` : ''}
+      </section>`;
+  }
+
+  async function buy(button) {
+    const buttons = refs.accountBody.querySelectorAll('.pack-btn');
+    buttons.forEach((b) => (b.disabled = true));
+    try {
+      await buyTokens(Number(button.dataset.buy));
+    } catch (err) {
+      el('walletError').textContent = err.status ? err.message : 'Server tidak terjangkau. Coba lagi.';
+      el('walletError').hidden = false;
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  }
+
+  /** Midtrans mengembalikan pengguna ke `/?topup=<nomor pesanan>`. */
+  async function finishTopup() {
+    const orderId = location.search.match(/JL-[a-z0-9]+-[0-9a-f]{16}/)?.[0];
+    if (!orderId) return;
+    history.replaceState(null, '', location.pathname);
+    showToast('Memeriksa pembayaran…');
+    try {
+      const { status, tokens } = await confirmTopup(orderId);
+      if (status === 'paid') showToast(`${formatNumber(tokens)} token sudah masuk.`);
+      else if (status === 'pending') showToast('Pembayaran belum diterima. Kalau sudah dibayar, token masuk otomatis dalam beberapa menit.');
+      else showToast('Pembayaran tidak selesai, jadi token tidak ditambahkan.');
+    } catch (err) {
+      showToast(err.status ? err.message : 'Pembayaran belum bisa diperiksa. Token tetap masuk otomatis setelah lunas.');
+    }
+  }
+
+  function renderAccountButton() {
+    const { user, status } = account;
+    const info = !user ? 'Simpan jurnal Anda' : wallet.enabled && wallet.balance !== null ? `${formatNumber(wallet.balance)} token` : 'Koleksi tersinkron';
+    refs.accountBtnLabel.textContent = user ? user.email.split('@')[0] : 'Masuk';
+    refs.accountBtnInfo.textContent = info;
+    refs.accountBtn.setAttribute('aria-label', user ? `Akun ${user.email}, ${info}` : 'Masuk ke akun');
+    refs.accountDot.hidden = !user;
+    refs.accountDot.className = `sync-dot is-${status}`;
+    refs.accountBtn.title = user ? accountStatusText() : 'Masuk atau buat akun';
+    refs.savedInvite.hidden = Boolean(user);
+  }
+
+  const passwordField = (name, label, autocomplete) => `<label class="account-field"><span>${label}</span><input type="password" name="${name}" class="text-input" minlength="${autocomplete === 'new-password' ? 8 : 1}" maxlength="200" autocomplete="${autocomplete}" required /></label>`;
+
+  const ACCOUNT_STEPS = {
+    login: { heading: 'Masuk', button: 'Masuk', text: 'Masuk untuk menyimpan artikel, folder, dan catatan di akun Anda, lalu membukanya di perangkat mana pun.' },
+    register: { heading: 'Buat akun', button: 'Buat akun', text: 'Koleksi yang sudah ada di browser ini ikut masuk ke akun baru.' },
+    forgot: { heading: 'Lupa kata sandi', button: 'Kirim kode', text: 'Kami kirim kode ke email Anda untuk membuat kata sandi baru.' },
+    code: { heading: 'Periksa email Anda', button: 'Buat akun' },
+    reset: { heading: 'Periksa email Anda', button: 'Simpan dan masuk' },
+  };
+
+  function googleHtml(label) {
+    if (signInMethods.google === 'off') return '';
+    const isReady = signInMethods.google === 'on';
+    return `<button type="button" class="google-btn" data-account="google" ${isReady ? '' : 'disabled'}><img src="/google.svg" width="18" height="18" alt="" />${label}</button>
+      ${isReady ? '' : '<p class="f-hint">Belum aktif. Isi <code>GOOGLE_CLIENT_ID</code> dan <code>GOOGLE_CLIENT_SECRET</code> di file <code>.env</code>; langkahnya ada di README.</p>'}`;
+  }
+
+  function signInHtml() {
+    const { button, text } = ACCOUNT_STEPS[accountMode];
+    const isFirstStep = accountMode === 'login' || accountMode === 'register';
+    const needsCode = accountMode === 'code' || accountMode === 'reset';
+    const isPlainHttp = location.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    const newPassword = passwordField('password', accountMode === 'reset' ? 'Kata sandi baru (minimal 8 karakter)' : 'Kata sandi (minimal 8 karakter)', 'new-password');
+    const link = (mode, label) => `<button type="button" class="text-link" data-account-mode="${mode}">${label}</button>`;
+    return `
+      ${account.error ? `<p class="account-text">${escapeHtml(account.error)}</p>` : ''}
+      <p class="account-text" ${account.error && text ? 'hidden' : ''}>${text || `Kalau <strong>${escapeHtml(accountDraft.email)}</strong> bisa dipakai, kode 6 angka sudah kami kirim ke sana. Cek juga folder spam.`}</p>
+      ${isFirstStep && signInMethods.google !== 'off' ? `${googleHtml('Lanjutkan dengan Google')}<p class="or-line">atau dengan email</p>` : ''}
+      <form class="account-form" data-account-form="${accountMode}">
+        ${needsCode
+          ? `<input type="email" name="email" value="${escapeHtml(accountDraft.email)}" autocomplete="username" hidden />
+             <label class="account-field"><span>Kode dari email</span><input type="text" name="code" class="text-input" inputmode="numeric" pattern="\\s*[0-9]{6}\\s*" maxlength="10" title="6 angka" autocomplete="one-time-code" required /></label>`
+          : `<label class="account-field"><span>Email</span><input type="email" name="email" value="${escapeHtml(accountDraft.email ?? '')}" class="text-input" maxlength="254" placeholder="nama@contoh.com" autocomplete="username" required /></label>`}
+        ${accountMode === 'login' ? passwordField('password', 'Kata sandi', 'current-password') : ''}
+        ${accountMode === 'register' || accountMode === 'reset' ? newPassword : ''}
+        ${accountMode === 'register' && !signInMethods.mail ? '<p class="f-hint">Server ini belum bisa mengirim email, jadi simpan kata sandinya baik-baik.</p>' : ''}
+        ${isPlainHttp ? '<p class="f-hint">Alamat ini belum memakai HTTPS, jadi kata sandi terkirim tanpa enkripsi. Jangan pakai kata sandi yang sama dengan akun lain.</p>' : ''}
+        <p class="summary-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary btn-lg">${button}</button>
+        <div class="account-links">
+          ${accountMode === 'login' ? `${link('register', 'Belum punya akun? Buat akun')}${signInMethods.mail ? link('forgot', 'Lupa kata sandi') : ''}` : ''}
+          ${accountMode === 'register' ? link('login', 'Sudah punya akun? Masuk') : ''}
+          ${accountMode === 'code' ? link('register', 'Ganti email atau kirim ulang') : ''}
+          ${accountMode === 'reset' ? link('forgot', 'Kirim ulang kode') : ''}
+          ${accountMode === 'forgot' ? link('login', 'Kembali ke halaman masuk') : ''}
+        </div>
+      </form>`;
+  }
+
+  function renderAccount() {
+    const { user } = account;
+    refs.accountHeading.textContent = user ? 'Akun' : ACCOUNT_STEPS[accountMode].heading;
+    if (!user) {
+      refs.accountBody.innerHTML = signInHtml();
+      return;
+    }
+    const wasOpen = refs.accountBody.querySelector('.wallet details')?.open;
+    const hiddenEmail = `<input type="email" name="username" value="${escapeHtml(user.email)}" autocomplete="username" hidden />`;
+    refs.accountBody.innerHTML = `
+      <p class="account-email">${escapeHtml(user.email)}</p>
+      ${walletHtml()}
+      <p class="account-text">Artikel tersimpan, folder, catatan, dan riwayat Anda tersinkron ke semua perangkat yang masuk dengan akun ini.</p>
+      <p class="account-text" id="accountStatus" role="status"></p>
+      <div class="account-actions">
+        <button type="button" class="btn btn-tonal" data-account="sync">Sinkronkan sekarang</button>
+        <button type="button" class="btn btn-tonal" data-account="logout">Keluar</button>
+      </div>
+      ${user.hasGoogle ? '<p class="account-text">Akun Google sudah terhubung.</p>' : googleHtml('Hubungkan dengan Google')}
+      <p class="summary-error" id="googleError" role="alert" hidden></p>
+      ${user.hasPassword ? `<details class="lookup"><summary>Ganti kata sandi</summary>
+        <form class="account-form" data-account-form="password">
+          ${hiddenEmail}
+          ${passwordField('password', 'Kata sandi saat ini', 'current-password')}
+          ${passwordField('newPassword', 'Kata sandi baru (minimal 8 karakter)', 'new-password')}
+          <p class="summary-error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-tonal">Ganti kata sandi</button>
+        </form>
+      </details>` : ''}
+      <details class="lookup"><summary>Hapus akun</summary>
+        <form class="account-form" data-account-form="delete">
+          ${user.hasPassword ? hiddenEmail : ''}
+          <p class="account-text">Akun dan salinan koleksinya di server dihapus permanen${wallet.balance > 0 ? `, dan sisa ${formatNumber(wallet.balance)} token hangus` : ''}. Koleksi di perangkat ini tetap ada.</p>
+          ${user.hasPassword
+            ? passwordField('password', 'Kata sandi', 'current-password')
+            : '<label class="account-field"><span>Ketik email akun ini untuk memastikan</span><input type="email" name="email" class="text-input" autocomplete="off" required /></label>'}
+          <p class="summary-error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-danger">Hapus akun</button>
+        </form>
+      </details>`;
+    el('accountStatus').textContent = accountStatusText();
+    if (wasOpen) refs.accountBody.querySelector('.wallet details').open = true;
+  }
+
+  async function goToGoogle(button) {
+    const errorLine = el('googleError') || refs.accountBody.querySelector('.summary-error');
+    button.disabled = true;
+    try {
+      await openGoogle();
+    } catch (err) {
+      errorLine.textContent = err.status ? err.message : 'Server tidak terjangkau. Coba lagi.';
+      errorLine.hidden = false;
+      button.disabled = false;
+    }
+  }
+
+  const GOOGLE_RESULTS = {
+    linked: 'Google sudah terhubung ke akun Anda.',
+    taken: 'Akun Google itu sudah dipakai akun JurnalLens lain.',
+    cancelled: 'Masuk dengan Google dibatalkan.',
+    expired: 'Waktu masuk habis. Coba lagi.',
+    failed: 'Google tidak bisa memastikan akun Anda. Coba lagi.',
+  };
+
+  /** Google mengembalikan pengguna ke `/?login=<hasil>`. */
+  function finishGoogle() {
+    const result = new URLSearchParams(location.search).get('login');
+    if (!result) return;
+    history.replaceState(null, '', location.pathname);
+    if (result === 'exists') {
+      account.error = 'Email Google itu sudah punya akun dengan kata sandi. Masuk dengan kata sandi dulu, lalu pilih "Hubungkan dengan Google" di menu akun.';
+      return openAccountModal();
+    }
+    if (result === 'ok' && account.user) return showToast(`Masuk sebagai ${account.user.email}. Koleksi tersinkron.`);
+    showToast(GOOGLE_RESULTS[result] || GOOGLE_RESULTS.failed);
+  }
+
+  let afterSignIn = null;
+
+  /** `next` dijalankan setelah berhasil masuk, misalnya kembali ke artikel yang tadi dibuka. */
+  function openAccountModal(next = null, mode = 'login') {
+    closeOverlays();
+    afterSignIn = next;
+    accountMode = mode;
+    accountDraft = {};
+    renderAccount();
+    if (account.user) refreshWallet();
+    refs.backdrop.hidden = false;
+    refs.accountModal.hidden = false;
+    refs.accountBody.querySelector('.text-input')?.focus();
+  }
+
+  async function logOut() {
+    await syncNow();
+    if (unsyncedCount() && !window.confirm(`${unsyncedCount()} perubahan belum terkirim ke server dan akan hilang. Tetap keluar?`)) return;
+    try {
+      await signOut();
+      closeOverlays();
+      showToast('Anda sudah keluar. Koleksi tetap tersimpan di akun.');
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  function showAccountStep(mode) {
+    accountMode = mode;
+    account.error = '';
+    renderAccount();
+    refs.accountBody.querySelector('.text-input')?.focus();
+  }
+
+  async function submitAccountForm(form) {
+    const kind = form.dataset.accountForm;
+    const values = Object.fromEntries(new FormData(form));
+    const errorLine = form.querySelector('.summary-error');
+    const button = form.querySelector('button[type="submit"]');
+    errorLine.hidden = true;
+    button.disabled = true;
+    try {
+      if (kind === 'password') {
+        await changePassword(values.password, values.newPassword);
+        form.reset();
+        showToast('Kata sandi diganti. Perangkat lain perlu masuk lagi.');
+      } else if (kind === 'delete') {
+        await deleteAccount(values);
+        closeOverlays();
+        showToast('Akun dihapus.');
+      } else if (kind === 'forgot') {
+        await requestReset(values.email);
+        accountDraft = values;
+        showAccountStep('reset');
+      } else {
+        const next = afterSignIn;
+        const { needsCode } = await signIn(kind === 'code' ? 'register' : kind, { ...accountDraft, ...values });
+        if (needsCode) {
+          accountDraft = values;
+          showAccountStep('code');
+          return;
+        }
+        accountDraft = {};
+        closeOverlays();
+        next?.();
+        showToast(account.status === 'offline' ? account.error : `Masuk sebagai ${account.user.email}. Koleksi tersinkron.`);
+      }
+    } catch (err) {
+      errorLine.textContent = err.status ? err.message : 'Server tidak terjangkau. Coba lagi.';
+      errorLine.hidden = false;
+    }
+    button.disabled = false;
+  }
+
+  function refreshLibraryViews() {
+    updateBadges();
+    renderCards();
+    // Jangan menggambar ulang kolom catatan yang sedang diketik.
+    const isTyping = (root) => root.contains(document.activeElement) && document.activeElement.matches('textarea, input');
+    if (!refs.savedDrawer.hidden && !isTyping(refs.savedList)) renderSaved();
+    if (!refs.detailDrawer.hidden && !isTyping(refs.drawerLibrary)) renderDrawerLibrary();
+    if (!refs.historyDrawer.hidden) renderHistory();
+  }
+
+
   function openCompareModal() {
     closeOverlays();
-    const pool = [...state.results, ...state.saved];
-    const items = state.compareIds.map((id) => pool.find((x) => x.id === id)).filter(Boolean);
+    // Data mutu di hasil pencarian bisa lebih baru daripada saat artikel ditambahkan
+    const items = state.compared.map((a) => state.results.find((x) => x.id === a.id) || a);
     refs.compareBody.innerHTML = items.length
       ? `<table class="compare-table"><tbody>
           <tr><th>Judul</th>${items.map((a) => `<td><strong>${escapeHtml(a.title)}</strong></td>`).join('')}</tr>
           <tr><th>Jurnal</th>${items.map((a) => `<td>${escapeHtml(a.journal || '—')}</td>`).join('')}</tr>
+          <tr><th>Status</th>${items.map((a) => `<td>${retractionBadge(retractionOf(a), { withCorrections: true }) || 'Tidak ada catatan penarikan'}</td>`).join('')}</tr>
+          <tr><th>SINTA</th>${items.map((a) => `<td>${sintaBadge(a.sinta) || '—'}</td>`).join('')}</tr>
           <tr><th>Kualitas</th>${items.map((a) => `<td>${qualityBadge(a.verification, false)}</td>`).join('')}</tr>
           <tr><th>Tahun</th>${items.map((a) => `<td>${escapeHtml(a.year || '—')}</td>`).join('')}</tr>
           <tr><th>Sitasi</th>${items.map((a) => `<td>${typeof a.citations === 'number' ? a.citations.toLocaleString('id-ID') : '—'}</td>`).join('')}</tr>
-          <tr><th>Aksi</th>${items.map((a) => `<td><button type="button" class="soft-cta-pill" data-uc="${escapeHtml(a.id)}">Hapus</button></td>`).join('')}</tr>
+          <tr><th>Aksi</th>${items.map((a) => `<td><button type="button" class="btn btn-tonal" data-uc="${escapeHtml(a.id)}">Hapus</button></td>`).join('')}</tr>
         </tbody></table>`
       : '<div class="loading-box">Klik ikon timbangan pada artikel untuk membandingkan hingga 4 artikel.</div>';
     refs.compareBody.querySelectorAll('[data-uc]').forEach((b) =>
       b.addEventListener('click', () => {
-        state.compareIds = state.compareIds.filter((id) => id !== b.dataset.uc);
-        localStorage.setItem(COMPARE_KEY, JSON.stringify(state.compareIds));
-        updateBadges();
-        renderCards();
+        setCompared(state.compared.filter((a) => a.id !== b.dataset.uc));
         openCompareModal();
       })
     );
@@ -1683,7 +2517,7 @@
 
   async function runVerify(q) {
     if (q.trim().length < 2) return;
-    refs.verifyResult.innerHTML = '<div class="loading-box">Memeriksa OpenAlex &amp; DOAJ…</div>';
+    refs.verifyResult.innerHTML = '<div class="loading-box">Memeriksa OpenAlex, DOAJ, dan SINTA…</div>';
     try {
       const res = await fetch(`/api/verify?q=${encodeURIComponent(q.trim())}`);
       const data = await res.json();
@@ -1693,9 +2527,9 @@
         <div class="verify-report">
           <div class="vr-head">
             <div>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">${escapeHtml(p.name || q)}</h3>${qualityBadge(p, false)}</div>
+              <div class="vr-title"><h3>${escapeHtml(p.name || q)}</h3>${sintaBadge(p.sinta)}${qualityBadge(p, false)}</div>
               <div class="vr-meta">${p.issn ? `ISSN ${escapeHtml(p.issn)}` : 'Tanpa ISSN'} ${p.publisher ? `· ${escapeHtml(p.publisher)}` : ''}</div>
-              ${p.id ? `<button type="button" id="vrPickBtn" class="btn-primary-grad" style="margin-top:8px;height:32px;font-size:12px">Cari artikel di jurnal ini</button>` : ''}
+              ${p.id ? `<button type="button" id="vrPickBtn" class="btn btn-primary">Cari artikel di jurnal ini</button>` : ''}
             </div>
             <div class="vr-score"><strong>${p.score ?? '—'}</strong><span>${escapeHtml(p.label)}</span></div>
           </div>
@@ -1707,6 +2541,7 @@
             ${miniStat('i10-index', formatNumber(p.stats?.i10Index))}
             ${miniStat('Total karya', formatNumber(p.stats?.worksCount || 0))}
           </div>
+          <p class="vr-sinta">${p.sinta ? `<strong>${sintaText(p.sinta)}.</strong> Sumber: <a href="${escapeHtml(p.sinta.decree.url)}" target="_blank" rel="noopener">${escapeHtml(p.sinta.decree.name)} ↗</a>` : 'Tidak ditemukan di SK akreditasi SINTA 2022–2025.'}</p>
           ${verifyListHtml(p)}
         </div>`;
       const pick = el('vrPickBtn');
@@ -1720,7 +2555,7 @@
         startSearch();
       });
     } catch (err) {
-      refs.verifyResult.innerHTML = `<div class="loading-box" style="color:var(--danger)">${escapeHtml(err.message)}</div>`;
+      refs.verifyResult.innerHTML = `<div class="loading-box is-error">${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -1735,10 +2570,10 @@
       a.click();
     };
     if (fmt === 'csv') {
-      const h = ['Title', 'Authors', 'Journal', 'ISSN', 'Year', 'UpToDate', 'Citations', 'QualityScore', 'QualityTier', 'QualityLabel', 'IndexedIn', 'DOAJ', 'HIndex', 'TwoYrCitedness', 'OpenAccess', 'DOI', 'PDF_URL', 'Abstract'];
+      const h = ['Title', 'Authors', 'Journal', 'ISSN', 'Year', 'UpToDate', 'Citations', 'SINTA', 'SINTA_Until', 'Retraction', 'QualityScore', 'QualityTier', 'QualityLabel', 'IndexedIn', 'DOAJ', 'HIndex', 'TwoYrCitedness', 'OpenAccess', 'DOI', 'PDF_URL', 'Abstract', 'Folder', 'Note'];
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const upToDate = (i) => (typeof i.year === 'number' && i.year >= state.upToDateMinYear ? 'Ya' : 'Tidak');
-      dl(`\uFEFF${h.join(',')}\n${items.map((i) => [i.title, i.authors.join('; '), i.journal, i.issn, i.year ?? '', upToDate(i), i.citations ?? '', i.verification?.score ?? '', i.verification?.tier ?? '', i.verification?.label ?? '', (i.indexes || []).join('; '), i.verification?.inDoaj ?? '', i.verification?.stats?.hIndex ?? '', i.verification?.stats?.twoYrCitedness ?? '', i.isOpenAccess, i.doi, i.pdfUrl, i.abstract].map(esc).join(',')).join('\n')}`, `jurnallens-${stamp}.csv`, 'text/csv;charset=utf-8');
+      dl(`\uFEFF${h.join(',')}\n${items.map((i) => [i.title, i.authors.join('; '), i.journal, i.issn, i.year ?? '', upToDate(i), i.citations ?? '', i.sinta?.rank ?? '', i.sinta?.until ?? '', RETRACTION[retractionOf(i)?.status]?.label ?? '', i.verification?.score ?? '', i.verification?.tier ?? '', i.verification?.label ?? '', (i.indexes || []).join('; '), i.verification?.inDoaj ?? '', i.verification?.stats?.hIndex ?? '', i.verification?.stats?.twoYrCitedness ?? '', i.isOpenAccess, i.doi, i.pdfUrl, i.abstract, folderName(library.find(i.id)?.folderId), library.find(i.id)?.note ?? ''].map(esc).join(',')).join('\n')}`, `jurnallens-${stamp}.csv`, 'text/csv;charset=utf-8');
     } else if (fmt === 'json') dl(JSON.stringify(items, null, 2), `jurnallens-${stamp}.json`, 'application/json');
     else if (fmt === 'bib') dl(items.map((i, idx) => formatBibtex(i, idx + 1)).join('\n\n'), `jurnallens-${stamp}.bib`, 'application/x-bibtex');
     else if (fmt === 'ris') dl(items.map((i) => formatRis(i)).join('\n\n'), `jurnallens-${stamp}.ris`, 'application/x-research-info-systems');
@@ -1779,6 +2614,8 @@
   refs.closeFilterBtn.addEventListener('click', closeOverlays);
   refs.closeDetailBtn.addEventListener('click', closeOverlays);
   refs.closeSavedBtn.addEventListener('click', closeOverlays);
+  refs.closeHistoryBtn.addEventListener('click', closeOverlays);
+  refs.closeAccountBtn.addEventListener('click', closeOverlays);
   refs.closeCompareBtn.addEventListener('click', closeOverlays);
   refs.closeVerifyBtn.addEventListener('click', closeOverlays);
   refs.closeCiteBtn.addEventListener('click', closeOverlays);
@@ -1791,7 +2628,6 @@
   refs.closeErrorBtn.addEventListener('click', () => (refs.errorBar.hidden = true));
 
   refs.openCompareBtn.addEventListener('click', openCompareModal);
-  refs.openVerifyBtn.addEventListener('click', () => openVerifyModal());
   refs.distVerifyLink.addEventListener('click', () => openVerifyModal());
   refs.inspectJournalBtn.addEventListener('click', () => openVerifyModal(state.activeArticle?.issn || state.activeArticle?.journal || ''));
   refs.verifyForm.addEventListener('submit', (e) => {
@@ -1809,12 +2645,10 @@
       exportItems(state.filtered, b.dataset.export);
     })
   );
-  refs.exportSavedCsvBtn.addEventListener('click', () => exportItems(state.saved, 'csv'));
+  refs.exportSavedCsvBtn.addEventListener('click', () => exportItems(savedInFolder(), 'csv'));
   refs.clearSavedBtn.addEventListener('click', () => {
-    state.saved = [];
-    localStorage.setItem(SAVED_KEY, '[]');
-    updateBadges();
-    openSavedDrawer();
+    const items = savedInFolder();
+    if (window.confirm(`Hapus ${items.length} artikel ini beserta catatannya?`)) removeSaved(items.map((a) => a.id));
   });
 
   refs.citeTabs.forEach((t) =>
@@ -1841,6 +2675,7 @@
     state.tierFilter = null;
     state.hideOutdated = false;
     state.hideLowQuality = false;
+    setSinta([]);
     refs.keywordInput.value = '';
     setYearRange(2022, CURRENT_YEAR);
     renderSelectedJournals();
@@ -1858,6 +2693,131 @@
     if (e.key === 'Escape') closeOverlays();
   });
 
+  // Koleksi, riwayat, dan akun
+  onLibrary('change', refreshLibraryViews);
+  onLibrary('full', () => showToast('Penyimpanan browser penuh. Hapus sebagian artikel tersimpan.'));
+  onLibrary('account', () => {
+    const { user } = account;
+    if (user?.id !== walletOwner) {
+      walletOwner = user?.id;
+      wallet.balance = null;
+      // Harga dan pesan "masuk dulu" milik akun sebelumnya tidak berlaku lagi.
+      for (const [id, summary] of summaries) if (summary.quote || summary.error) summaries.delete(id);
+      refreshWallet();
+    }
+    renderAccountButton();
+    if (user && !refs.accountModal.hidden && el('accountStatus')) el('accountStatus').textContent = accountStatusText();
+  });
+  onWallet(() => {
+    renderAccountButton();
+    if (!refs.detailDrawer.hidden) renderSummary();
+    if (account.user && !refs.accountModal.hidden && !refs.accountBody.contains(document.activeElement?.closest('form'))) renderAccount();
+  });
+  refs.savedInvite.addEventListener('click', (e) => {
+    const mode = e.target.closest('[data-invite]')?.dataset.invite;
+    if (!mode) return;
+    openAccountModal(openSavedDrawer, mode);
+  });
+  bindLibraryControls(refs.savedList);
+  bindLibraryControls(refs.drawerLibrary);
+  window.addEventListener('pagehide', () => [...pendingNotes.keys()].forEach(saveNote));
+
+  refs.savedList.addEventListener('click', (e) => {
+    const { os, rs } = e.target.closest('[data-os], [data-rs]')?.dataset || {};
+    if (os) openDetail(library.find(os));
+    if (rs) toggleSaved(library.find(rs));
+  });
+  refs.savedFolders.addEventListener('click', (e) => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    if ('folderNew' in button.dataset) return editFolder('new');
+    if ('folderRename' in button.dataset) return editFolder(state.savedFolder);
+    if ('folderDelete' in button.dataset) {
+      if (window.confirm(`Hapus folder "${folderName(state.savedFolder)}"? Artikelnya tetap tersimpan.`)) deleteFolder(state.savedFolder);
+      return;
+    }
+    state.savedFolder = button.dataset.folder;
+    editFolder(null);
+    renderSaved();
+  });
+  refs.folderForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = refs.folderNameInput.value;
+    if (!name.trim()) return;
+    if (state.editingFolder === 'new') state.savedFolder = addFolder(name);
+    else renameFolder(state.editingFolder, name);
+    editFolder(null);
+    renderSaved();
+  });
+  refs.folderCancelBtn.addEventListener('click', () => editFolder(null));
+
+  refs.drawerLibrary.addEventListener('click', (e) => {
+    if (e.target.closest('[data-toggle-saved]')) toggleSaved(state.activeArticle);
+  });
+  refs.summaryBox.addEventListener('click', (e) => {
+    const a = state.activeArticle;
+    const summary = summaries.get(a.id);
+    if (e.target.closest('[data-summarize]')) summarize(a, { refresh: summary?.refresh });
+    if (e.target.closest('[data-summary-agree]')) summarize(a, { refresh: summary.refresh, agreedTokens: summary.quote.tokens });
+    if (e.target.closest('[data-summary-account]')) openAccountModal(() => openDetail(a));
+    if (e.target.closest('[data-summary-cancel]')) {
+      summaries.set(a.id, summary.previous);
+      renderSummary();
+    }
+  });
+  refs.summaryRedoBtn.addEventListener('click', () => summarize(state.activeArticle, { refresh: true }));
+  refs.similarDetails.addEventListener('toggle', () => {
+    if (refs.similarDetails.open && !refs.similarDetails.dataset.state) loadLookup(refs.similarDetails, '/api/similar', renderSimilar);
+  });
+  refs.referencesDetails.addEventListener('toggle', () => {
+    if (refs.referencesDetails.open && !refs.referencesDetails.dataset.state) loadLookup(refs.referencesDetails, '/api/references', renderReferences);
+  });
+  refs.detailBackBtn.addEventListener('click', () => {
+    const stack = [...state.detailStack];
+    openDetail(stack.pop(), { stack });
+  });
+
+  refs.historyList.addEventListener('click', (e) => {
+    const { rerun, forget } = e.target.closest('[data-rerun], [data-forget]')?.dataset || {};
+    if (forget) removeHistory(forget);
+    if (!rerun) return;
+    restoreSearch(library.history.find((h) => h.id === rerun).search);
+    closeOverlays();
+    setNav('results');
+    startSearch();
+  });
+  refs.clearHistoryBtn.addEventListener('click', () => removeHistory(library.history.map((h) => h.id)));
+
+  refs.accountBtn.addEventListener('click', () => openAccountModal());
+  refs.accountBody.addEventListener('click', (e) => {
+    const pack = e.target.closest('[data-buy]');
+    if (pack) buy(pack);
+    const action = e.target.closest('[data-account]')?.dataset.account;
+    if (action === 'sync') syncNow();
+    if (action === 'logout') logOut();
+    if (action === 'google') goToGoogle(e.target.closest('button'));
+    const mode = e.target.closest('[data-account-mode]')?.dataset.accountMode;
+    if (mode) {
+      accountDraft = { email: refs.accountBody.querySelector('[name="email"]').value };
+      showAccountStep(mode);
+    }
+  });
+  refs.accountBody.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitAccountForm(e.target);
+  });
+
+  const setBilingual = (on) => {
+    refs.bilingualCheck.checked = on;
+    localStorage.setItem(BILINGUAL_KEY, on ? 'on' : 'off');
+  };
+  refs.bilingualCheck.addEventListener('change', () => setBilingual(refs.bilingualCheck.checked));
+  refs.translationOffBtn.addEventListener('click', () => {
+    setBilingual(false);
+    startSearch();
+  });
+
+
   function loadShowcase() {
     const typed = refs.keywordInput.value;
     refs.keywordInput.value = 'artificial intelligence';
@@ -1870,6 +2830,13 @@
     const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
     setTheme(savedTheme);
     loadStorage();
+    refs.bilingualCheck.checked = localStorage.getItem(BILINGUAL_KEY) !== 'off';
+    refreshWallet();
+    startAccount().then(() => {
+      finishTopup();
+      finishGoogle();
+    });
+    checkSavedRetractions();
     setProvider(DEFAULT_PROVIDER);
     syncYearSliderVisual();
     refs.pageDate.textContent = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
