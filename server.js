@@ -188,8 +188,9 @@ app.get('/api/article', lookup((ref) => ref.doi && findArticle(ref), 'Detail art
 app.get('/api/garuda', async (req, res) => {
   try {
     res.json({ url: await findGarudaUrl(readRef(req.query), AbortSignal.timeout(GARUDA_TIMEOUT_MS)) });
-  } catch {
-    res.status(502).json({ error: 'Garuda tidak merespons.' });
+  } catch (err) {
+    console.warn(`Garuda: ${err.message}`);
+    res.status(502).json({ error: 'Garuda tidak merespons.', detail: err.message });
   }
 });
 
