@@ -190,7 +190,7 @@ app.get('/api/garuda', async (req, res) => {
     res.json({ url: await findGarudaUrl(readRef(req.query), AbortSignal.timeout(GARUDA_TIMEOUT_MS)) });
   } catch (err) {
     console.warn(`Garuda: ${err.message}`);
-    res.status(502).json({ error: 'Garuda tidak merespons.', detail: err.message });
+    res.status(502).json({ error: 'Garuda tidak merespons.', code: err.code });
   }
 });
 
@@ -367,11 +367,12 @@ app.get('/api/scrape', async (req, res) => {
       totalAvailable: outcome.totalAvailable,
       resolvedJournal: outcome.resolvedJournal || journalName || issns,
       durationMs: Date.now() - startedAt,
+      garudaBlocked: outcome.garudaBlocked,
       note: [outcome.note, translationNote].filter(Boolean).join(' ') || null,
     });
   } catch (err) {
     if (err.name === 'AbortError') return;
-    sendEvent('error', { message: err.message || 'Terjadi kesalahan saat men-scrape jurnal.' });
+    sendEvent('error', { message: err.message || 'Terjadi kesalahan saat men-scrape jurnal.', code: err.code });
   } finally {
     if (!res.writableEnded) res.end();
   }

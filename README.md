@@ -141,7 +141,9 @@ Semua opsional, ditulis di `.env`:
 
 ### Memasang di Vercel
 
-Hubungkan repo ini ke Vercel; pengaturan build-nya sudah ada di `vercel.json`. Servernya sengaja di Singapura (`sin1`), karena GARUDA menolak permintaan dari server Vercel di Amerika. Pencarian, preview PDF, dan simpan artikel di browser langsung jalan.
+Hubungkan repo ini ke Vercel; pengaturan build-nya sudah ada di `vercel.json`. Pencarian, preview PDF, dan simpan artikel di browser langsung jalan.
+
+GARUDA menolak permintaan dari server Vercel (HTTP 403, dicoba dari Amerika dan Singapura). Di sana pencarian berjalan tanpa Garuda dan pengguna diberi tautan untuk mencari langsung di situsnya. Di komputer sendiri Garuda tetap ikut dicari.
 
 Vercel tidak punya disk tetap, jadi akun, token, dan rangkuman AI perlu basis data [Turso](https://turso.tech) dan mati selama belum ada. Cara mengaktifkannya:
 

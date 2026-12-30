@@ -1091,6 +1091,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     state.currentKeyword = keyword;
     state.translation = null;
     state.totalAvailable = null;
+    state.withoutGaruda = false;
     refs.quickFilterInput.value = '';
     refs.resultsHeading.textContent = isShowcase ? 'Artikel Pilihan Terverifikasi' : `Hasil: "${keyword || state.selectedJournals[0]?.name || 'Jurnal'}"`;
     if (!isShowcase && keyword) {
@@ -1140,6 +1141,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       es.close();
       state.eventSource = null;
       state.totalAvailable = summary.totalAvailable;
+      state.withoutGaruda = Boolean(summary.garudaBlocked);
       setLoading(false);
       if (!isShowcase) addHistory(search, summary.count);
       if (summary.note) {
@@ -1155,14 +1157,15 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     });
 
     es.addEventListener('error', (e) => {
-      let msg = 'Koneksi terputus saat mengambil data.';
+      let failure = {};
       if (e.data) {
-        try { msg = JSON.parse(e.data).message || msg; } catch {}
+        try { failure = JSON.parse(e.data); } catch {}
       }
       es.close();
       state.eventSource = null;
       setLoading(false);
-      refs.errorText.textContent = msg;
+      refs.errorText.textContent = failure.message || 'Koneksi terputus saat mengambil data.';
+      if (failure.code === 'garuda-blocked') refs.errorText.insertAdjacentHTML('beforeend', ` ${garudaSearchLink(keyword)}`);
       refs.errorBar.hidden = false;
       if (!state.results.length) {
         refs.cardsContainer.innerHTML = '<div class="loading-box">Pencarian gagal. Coba lagi, atau pilih sumber data lain di atas.</div>';
@@ -1180,7 +1183,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     const counts = new Map();
     for (const { source } of state.results) counts.set(source, (counts.get(source) || 0) + 1);
     const parts = [...counts].sort((a, b) => b[1] - a[1]).map(([source, n]) => `${PROVIDER_LABELS[source] || source} ${n}`);
-    return `${PROVIDER_LABELS[state.provider]}${parts.length ? `: ${parts.join(', ')}` : ''}`;
+    return `${PROVIDER_LABELS[state.provider]}${parts.length ? `: ${parts.join(', ')}` : ''}${state.withoutGaruda ? ' · tanpa Garuda' : ''}`;
   }
 
   function applyClientFiltersAndRender() {
@@ -1652,14 +1655,23 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   const sintaText = (sinta) => `SINTA ${sinta.rank}, ${sinta.expired ? `tercatat sampai ${sinta.until}` : `berlaku sampai ${sinta.until}`}`;
 
   // --- Tautan Garuda ---
+  /** Dipakai saat Garuda menolak server ini: pengguna mencarinya sendiri di situs Garuda. */
+  const garudaSearchLink = (text, className = '') =>
+    `<a class="${className}" href="https://garuda.kemdiktisaintek.go.id/documents?${escapeHtml(new URLSearchParams({ select: 'title', q: text }))}" target="_blank" rel="noopener">Cari di GARUDA ${icon('external', 'icon-sm')}</a>`;
+
   async function showGarudaLink(a) {
     const add = (url) => refs.drawerActions.insertAdjacentHTML('beforeend', `<a class="btn btn-tonal btn-lg" href="${escapeHtml(url)}" target="_blank" rel="noopener">Lihat di GARUDA ${icon('external', 'icon-sm')}</a>`);
     const known = a.garudaUrl ?? (/^garuda:\d+$/.test(a.id) ? `https://garuda.kemdiktisaintek.go.id/documents/detail/${a.id.slice(7)}` : undefined);
     if (known !== undefined) return safeHref(known) && add(known);
     try {
       const res = await fetch(`/api/garuda?${new URLSearchParams({ doi: a.doi || '', title: a.title })}`);
+      const found = await res.json();
+      if (found.code === 'garuda-blocked' && a.sinta && state.activeArticle === a) {
+        const words = a.title.replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 12);
+        refs.drawerActions.insertAdjacentHTML('beforeend', garudaSearchLink(words.join(' '), 'btn btn-tonal btn-lg'));
+      }
       if (!res.ok) return;
-      a.garudaUrl = (await res.json()).url;
+      a.garudaUrl = found.url;
       if (safeHref(a.garudaUrl) && state.activeArticle === a) add(a.garudaUrl);
     } catch {
       /* tautan tambahan; tanpa koneksi cukup tidak ditampilkan */
