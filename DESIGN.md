@@ -6,7 +6,7 @@ Panduan ini menjaga tampilan JurnalLens tetap seragam setiap kali desainnya diub
 | --- | --- |
 | `public/tokens.css` | Semua nilai desain: warna terang dan gelap, huruf, jarak, sudut, bayangan. Satu-satunya tempat mengubah nilai |
 | `public/styles.css` | Komponen. Hanya memakai token, tidak menulis nilai sendiri |
-| `/design.html` | Contoh hidup semua token dan komponen, dengan CSS aplikasi yang sebenarnya |
+| `/design` | Contoh hidup semua token dan komponen, dengan CSS aplikasi yang sebenarnya |
 | `npm run check:design` | Pemeriksa otomatis. Jalankan setiap selesai mengubah tampilan |
 
 ## Cara mengubah desain
@@ -100,7 +100,7 @@ Ukuran bawaan 32px berbentuk pil, untuk kartu dan baris alat. `.btn-lg` 40px ber
 - `.review-table` di dalam `.review-wrap` untuk tabel yang diisi pengguna, dengan `.review-cell` berisi nama kolom dan `textarea`. Di layar HP tiap baris berubah jadi kartu, jadi nama kolom wajib ada di selnya.
 - `.rule-grid` berisi `.verify-box` untuk hasil pemeriksaan. Batangnya hijau bila terpenuhi dan kuning bila belum, selalu disertai kalimat.
 - `.ref-list` berisi `.ref-item` untuk daftar pustaka, dengan `.ref-text` yang baris keduanya menjorok.
-- `.price-card` untuk harga yang hanya dibaca, tanpa bisa ditekan. `.reading-page` untuk halaman bacaan di luar aplikasi, contohnya `/harga.html` dan `/kontak.html`.
+- `.price-card` untuk harga yang hanya dibaca, tanpa bisa ditekan. `.reading-page` untuk halaman bacaan di luar aplikasi, contohnya `/harga` dan `/kontak`.
 - `.contact-grid` berisi `.contact-link` untuk saluran kontak: ikon, nama saluran, lalu alamat atau nomornya.
 
 ## Tulisan

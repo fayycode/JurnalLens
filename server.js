@@ -57,7 +57,12 @@ if (proxies) app.set('trust proxy', Number(proxies) || proxies);
 app.use('/api', accountRoutes); // punya batas ukuran sendiri, jadi dipasang sebelum pembaca JSON umum
 app.use(express.json({ limit: '1mb' }));
 app.use('/api', tokenRoutes);
-app.use(express.static(path.join(__dirname, 'public')));
+// Alamat halaman tanpa .html: /harga, /kontak. Di Vercel hal yang sama diatur `cleanUrls` di vercel.json.
+app.get(/^\/([\w-]+)\.html$/, (req, res) => {
+  const page = req.params[0] === 'index' ? '' : req.params[0];
+  res.redirect(308, `/${page}${req.originalUrl.slice(req.path.length)}`);
+});
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use('/vendor/pdfjs', express.static(path.join(__dirname, 'node_modules', 'pdfjs-dist')));
 
 app.get('/api/health', (_req, res) => {

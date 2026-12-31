@@ -89,7 +89,7 @@ Untuk menerima pembayaran:
 2. Isi `MIDTRANS_SERVER_KEY` di `.env` atau di Environment Variables Vercel, dan `MIDTRANS_TESTERS` dengan email akun yang boleh mencoba. Pembayaran Sandbox tidak memakai uang tetapi tokennya sungguhan, jadi di Vercel hanya akun itu yang bisa membeli. Daftarkan akunnya dulu sebelum emailnya ditulis di sini.
 3. Setelah siap menerima uang sungguhan, ganti dengan key Production dan tambahkan `MIDTRANS_PRODUCTION=1`. Di Vercel, penjualan baru terbuka setelah `ANTHROPIC_API_KEY` juga terisi, supaya token yang dibeli bisa dipakai.
 
-Alamat notifikasi dikirim bersama setiap pesanan, jadi tidak perlu diatur di dashboard Midtrans. Harga dan ketentuan token bisa dibaca siapa saja di `/harga.html`.
+Alamat notifikasi dikirim bersama setiap pesanan, jadi tidak perlu diatur di dashboard Midtrans. Harga dan ketentuan token bisa dibaca siapa saja di `/harga`.
 
 Perintah untuk pemilik server:
 
@@ -235,7 +235,7 @@ npm run dev
 
 ## Design System
 
-Aturan tampilan ada di [DESIGN.md](DESIGN.md), dan contoh hidupnya di `/design.html`. Setiap selesai mengubah tampilan, jalankan:
+Aturan tampilan ada di [DESIGN.md](DESIGN.md), dan contoh hidupnya di `/design`. Setiap selesai mengubah tampilan, jalankan:
 
 ```bash
 npm run check:design

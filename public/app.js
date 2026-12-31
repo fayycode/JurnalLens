@@ -2087,7 +2087,7 @@ import { createWorkspace } from '/workspace.js';
         <p class="wallet-balance"><strong>${formatNumber(wallet.balance)}</strong> token</p>
         <p class="account-text">Token dipakai untuk rangkuman AI: sekitar 12 token dari abstrak, atau 60 token dari PDF 20 halaman. Harga pastinya ditampilkan sebelum rangkuman dibuat.</p>
         <div class="pack-grid">${packs}</div>
-        <p class="f-hint">${notice || 'Bayar dengan QRIS, GoPay, atau ShopeePay lewat Midtrans.'} <a href="/harga.html">Ketentuan token</a> · <a href="/kontak.html">Kontak</a></p>
+        <p class="f-hint">${notice || 'Bayar dengan QRIS, GoPay, atau ShopeePay lewat Midtrans.'} <a href="/harga">Ketentuan token</a> · <a href="/kontak">Kontak</a></p>
         <p class="summary-error" id="walletError" role="alert" hidden></p>
         ${rows ? `<details class="lookup"><summary>Riwayat token</summary><ul class="wallet-history">${rows}</ul></details>` : ''}
       </section>`;
