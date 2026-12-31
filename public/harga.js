@@ -5,6 +5,7 @@ const NOTES = {
   off: 'Pembayaran belum dibuka.',
   testing: 'Pembayaran masih diuji coba dan belum dibuka untuk umum.',
   'no-ai': 'Pembayaran dibuka setelah rangkuman AI aktif.',
+  paused: 'Isi token ditutup sementara karena rangkuman AI sedang berhenti.',
 };
 const number = (n) => n.toLocaleString('id-ID');
 
