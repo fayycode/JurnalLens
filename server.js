@@ -219,6 +219,7 @@ app.post('/api/summary', sameOriginOnly, async (req, res) => {
   res.on('close', () => controller.abort());
   res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Accel-Buffering', 'no'); // Nginx meneruskan tiap potongan tanpa menahannya
   const send = (event) => !res.destroyed && res.write(`${JSON.stringify(event)}\n`);
   try {
     const billing = isBillingOn ? { user: await currentUser(req), agreedTokens: Number.isInteger(body.agreedTokens) ? body.agreedTokens : null } : null;
@@ -238,6 +239,7 @@ app.get('/api/scrape', async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
 
   const sendEvent = (event, data) => {
