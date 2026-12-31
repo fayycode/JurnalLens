@@ -2077,6 +2077,7 @@ import { createWorkspace } from '/workspace.js';
       off: 'Pembayaran belum diaktifkan di server ini. Untuk sementara, minta token ke pemilik server.',
       testing: 'Pembayaran masih diuji coba dan belum dibuka untuk umum.',
       'no-ai': 'Isi token dibuka setelah rangkuman AI aktif di server ini.',
+      paused: 'Isi token ditutup sementara karena rangkuman AI sedang berhenti. Token Anda tetap aman.',
       sandbox: 'Mode uji coba: pembayarannya tidak memakai uang sungguhan.',
     }[wallet.payment];
     const canBuy = wallet.payment === 'live' || wallet.payment === 'sandbox';
@@ -2084,9 +2085,9 @@ import { createWorkspace } from '/workspace.js';
     const rows = wallet.history.map(({ kind, tokens, note, at }) => `<li><span>${escapeHtml([TOKEN_ENTRY[kind], note].filter(Boolean).join(': '))}<span class="f-hint">${formatWhen(at)}</span></span><strong>${tokens > 0 ? '+' : ''}${formatNumber(tokens)}</strong></li>`).join('');
     return `<section class="wallet" aria-label="Token">
         <p class="wallet-balance"><strong>${formatNumber(wallet.balance)}</strong> token</p>
-        <p class="account-text">Token dipakai untuk rangkuman AI: sekitar 10 token dari abstrak, atau 50 token dari PDF 20 halaman. Harga pastinya ditampilkan sebelum rangkuman dibuat.</p>
+        <p class="account-text">Token dipakai untuk rangkuman AI: sekitar 12 token dari abstrak, atau 60 token dari PDF 20 halaman. Harga pastinya ditampilkan sebelum rangkuman dibuat.</p>
         <div class="pack-grid">${packs}</div>
-        <p class="f-hint">${notice || 'Bayar dengan QRIS, GoPay, atau ShopeePay lewat Midtrans.'} <a href="/harga.html">Ketentuan token</a></p>
+        <p class="f-hint">${notice || 'Bayar dengan QRIS, GoPay, atau ShopeePay lewat Midtrans.'} <a href="/harga.html">Ketentuan token</a> · <a href="/kontak.html">Kontak</a></p>
         <p class="summary-error" id="walletError" role="alert" hidden></p>
         ${rows ? `<details class="lookup"><summary>Riwayat token</summary><ul class="wallet-history">${rows}</ul></details>` : ''}
       </section>`;

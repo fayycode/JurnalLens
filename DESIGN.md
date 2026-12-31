@@ -100,7 +100,8 @@ Ukuran bawaan 32px berbentuk pil, untuk kartu dan baris alat. `.btn-lg` 40px ber
 - `.review-table` di dalam `.review-wrap` untuk tabel yang diisi pengguna, dengan `.review-cell` berisi nama kolom dan `textarea`. Di layar HP tiap baris berubah jadi kartu, jadi nama kolom wajib ada di selnya.
 - `.rule-grid` berisi `.verify-box` untuk hasil pemeriksaan. Batangnya hijau bila terpenuhi dan kuning bila belum, selalu disertai kalimat.
 - `.ref-list` berisi `.ref-item` untuk daftar pustaka, dengan `.ref-text` yang baris keduanya menjorok.
-- `.price-card` untuk harga yang hanya dibaca, tanpa bisa ditekan. `.reading-page` untuk halaman bacaan di luar aplikasi, contohnya `/harga.html`.
+- `.price-card` untuk harga yang hanya dibaca, tanpa bisa ditekan. `.reading-page` untuk halaman bacaan di luar aplikasi, contohnya `/harga.html` dan `/kontak.html`.
+- `.contact-grid` berisi `.contact-link` untuk saluran kontak: ikon, nama saluran, lalu alamat atau nomornya.
 
 ## Tulisan
 

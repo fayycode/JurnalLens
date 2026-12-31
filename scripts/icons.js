@@ -41,6 +41,12 @@ const ICONS = {
   external: 'arrow-right-up-linear',
   download: 'download-minimalistic-linear',
 
+  // Kontak. Solar tidak punya logo merek, jadi Instagram dan TikTok memakai ikon umum
+  mail: 'letter-linear',
+  chat: 'chat-round-dots-linear',
+  camera: 'camera-linear',
+  music: 'music-note-linear',
+
   // Status dan angka ringkasan
   'status-ok': 'check-circle-bold',
   'status-warning': 'danger-circle-bold',

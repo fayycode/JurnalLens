@@ -74,7 +74,14 @@ Model yang dipakai, Claude Opus 5.6, mensyaratkan retensi data 30 hari. Rangkuma
 
 Rangkuman AI memakai token, dan 1 token selalu Rp100. Pengguna harus masuk, melihat harganya, lalu menyetujui sebelum token dipotong. Rangkuman yang gagal tidak memotong token.
 
-Harga satu rangkuman = perkiraan biaya Claude × kurs dolar hari ini × (1 + keuntungan 20%), ditambah potongan Midtrans 2%, dibulatkan ke atas, minimal 5 token. Panjang artikel dihitung persis sebelum harganya ditampilkan; yang diperkirakan hanya panjang rangkumannya (2.000 token Claude). Ubah keuntungannya dengan `TOKEN_MARGIN`.
+Seluruh biaya Claude ditanggung pembeli token:
+
+- Modal = tarif Claude × kurs dolar hari ini × pajak 11% × selisih kurs kartu 3%.
+- Harga = modal × keuntungan 20%, ditambah potongan Midtrans 2%, dibulatkan ke atas, minimal 5 token.
+
+Semua persennya bisa diubah (lihat [Pengaturan](#pengaturan)); cocokkan pajak dan kursnya dengan tagihan Claude Anda yang pertama. Panjang artikel dihitung persis sebelum harganya ditampilkan. Panjang rangkumannya diperkirakan 2.000 token Claude, dan naik sendiri bila rata-rata rangkuman terakhir lebih panjang.
+
+Claude API tidak perlu langganan, tetapi saldonya dibeli di muka (minimal $5, berlaku setahun). Aktifkan auto-reload di Claude Console supaya tidak kehabisan. Bila saldonya habis, penjualan token tertutup sendiri dan token pengguna tidak terpotong.
 
 Untuk menerima pembayaran:
 
@@ -88,7 +95,8 @@ Perintah untuk pemilik server:
 
 ```bash
 npm run tokens -- add nama@contoh.com 100   # menambah saldo; angka negatif mengurangi
-npm run tokens -- report                 # penjualan, biaya Claude, dan selisihnya
+npm run tokens -- report                 # penjualan, keuntungan, dan uang yang perlu disisihkan untuk saldo Claude
+npm run tokens -- harga                  # contoh harga, modal, dan keuntungan per rangkuman
 ```
 
 Untuk pemakaian pribadi, `TOKEN_BILLING=off` mematikan token. Rangkuman lalu gratis bagi semua yang membuka server, dengan batas 30 per hari.
@@ -133,6 +141,9 @@ Semua opsional, ditulis di `.env`:
 | `ANTHROPIC_API_KEY` | – | Pengganti `ant auth login` untuk rangkuman AI |
 | `TOKEN_BILLING` | `on` | `off` untuk rangkuman tanpa token |
 | `TOKEN_MARGIN` | `20` | Keuntungan dalam persen |
+| `TOKEN_TAX` | `11` | Pajak pembelian saldo Claude, dalam persen |
+| `TOKEN_CARD_FEE` | `3` | Selisih kurs kartu, dalam persen |
+| `MIDTRANS_FEE` | `2` | Potongan Midtrans, dalam persen |
 | `USD_IDR` | kurs harian | Kurs tetap, misalnya `18500` |
 | `MIDTRANS_SERVER_KEY` | – | Mengaktifkan pembayaran |
 | `MIDTRANS_PRODUCTION` | – | `1` untuk menerima uang sungguhan |
@@ -148,6 +159,8 @@ Semua opsional, ditulis di `.env`:
 
 ### Memasang di Vercel
 
+Paket Hobby (gratis) [hanya untuk pemakaian pribadi atau nonkomersial](https://vercel.com/legal/terms), jadi pindah ke paket Pro atau hosting lain sebelum menjual token.
+
 Hubungkan repo ini ke Vercel; pengaturan build-nya sudah ada di `vercel.json`. Pencarian, preview PDF, dan simpan artikel di browser langsung jalan.
 
 GARUDA menolak permintaan dari server Vercel (HTTP 403, dicoba dari Amerika dan Singapura). Di sana pencarian berjalan tanpa Garuda dan pengguna diberi tautan untuk mencari langsung di situsnya. Di komputer sendiri Garuda tetap ikut dicari.
@@ -160,6 +173,16 @@ Vercel tidak punya disk tetap, jadi akun, token, dan rangkuman AI perlu basis da
 4. Deploy ulang.
 
 Untuk menjalankan `npm run tokens` atau `npm run reset-password` terhadap basis data itu, isi kedua variabel Turso di `.env` komputer Anda. Server lokal lalu ikut memakai basis data yang sama. Data artikel yang ditarik diperbarui setiap kali deploy.
+
+### Memasang di hosting cPanel
+
+Butuh hosting dengan menu Setup Node.js App, Node.js 22.13 atau lebih baru, dan RAM minimal 1 GB. Di DomaiNesia, menu itu [tersedia mulai paket Nimbus Go](https://www.domainesia.com/panduan/cara-install-nodejs-di-hosting/).
+
+1. Buat subdomain di cPanel, lalu arahkan DNS-nya ke hosting dan aktifkan SSL.
+2. Salin repo ini ke folder di luar `public_html`, misalnya `~/jurnallens`, lewat Git atau File Manager.
+3. Di Setup Node.js App, pilih Node.js 22 atau lebih baru, mode Production, folder tadi sebagai Application root, dan `app.cjs` sebagai Application startup file.
+4. Isi Environment variables di halaman yang sama (tabel di atas), termasuk `TRUST_PROXY=1`. Tambahkan juga `DATA_DIR` ke folder di luar aplikasi, misalnya `/home/nama-akun/jurnallens-data`, atau isi kedua variabel Turso untuk memakai basis data online yang sudah ada.
+5. Tekan Run NPM Install, lalu Restart. Setiap kali kodenya diperbarui, ulangi langkah ini.
 
 Mode pengembangan dengan auto-restart:
 
@@ -206,6 +229,7 @@ npm run dev
     ├── library.js       # Koleksi, folder, riwayat, dan sinkronisasi
     ├── wallet.js        # Saldo dan isi token
     ├── harga.html       # Harga dan ketentuan token
+    ├── kontak.html      # Kontak pengelola
     └── app.js           # Logika pencarian, filter, kutipan, export, tema
 ```
 
@@ -244,3 +268,10 @@ Ikon memakai [Solar Icons](https://icon-sets.iconify.design/solar/) oleh 480 Des
 ## Kontributor
 
 - [FayyCode](https://github.com/fayycode), pembuat dan pengelola JurnalLens
+
+## Kontak
+
+- WhatsApp: [0851-9810-8583](https://wa.me/6285198108583)
+- Email: [faycodee@gmail.com](mailto:faycodee@gmail.com)
+- Instagram: [@fay.code_](https://www.instagram.com/fay.code_/)
+- TikTok: [@fay.code_](https://www.tiktok.com/@fay.code_)
