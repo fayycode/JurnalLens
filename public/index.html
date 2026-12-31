@@ -56,6 +56,10 @@
             <span>Tersimpan</span>
             <span id="navSavedCount" class="nav-badge" hidden>0</span>
           </button>
+          <button type="button" class="nav-item" data-nav="workspace">
+            <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#workspace"></use></svg>
+            <span>Ruang Skripsi</span>
+          </button>
           <button type="button" class="nav-item" data-nav="history">
             <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#history"></use></svg>
             <span>Riwayat</span>
@@ -348,6 +352,9 @@
         </div>
         <div id="topJournalsGrid" class="top-journals-grid"></div>
       </section>
+
+      <!-- VIEW: RUANG SKRIPSI (isinya dibuat workspace.js) -->
+      <section id="viewWorkspace" class="panel-card" hidden></section>
     </div>
   </div>
 
@@ -572,7 +579,8 @@
       </form>
       <div id="savedList" class="saved-list"></div>
       <div id="savedFooter" class="saved-footer" hidden>
-        <button type="button" id="exportSavedCsvBtn" class="btn btn-primary">Export CSV</button>
+        <button type="button" id="openWorkspaceBtn" class="btn btn-primary">Olah di Ruang Skripsi</button>
+        <button type="button" id="exportSavedCsvBtn" class="btn btn-tonal">Export CSV</button>
         <button type="button" id="clearSavedBtn" class="btn btn-tonal">Hapus semua</button>
       </div>
     </div>

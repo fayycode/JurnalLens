@@ -2238,6 +2238,7 @@ mark {
 
 .saved-footer {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-8);
 }
 
@@ -2521,6 +2522,151 @@ mark {
 
 .saved-row {
   align-items: flex-start;
+}
+
+/* Ruang Skripsi */
+#viewWorkspace .time-pills {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+#viewWorkspace .loading-box p {
+  margin: 0 0 var(--space-12);
+}
+
+.review-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+
+.review-wrap {
+  overflow-x: auto;
+}
+
+.review-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-13);
+}
+
+.review-table th,
+.review-table td {
+  padding: var(--space-10);
+  border: 1px solid var(--border);
+  vertical-align: top;
+  text-align: left;
+}
+
+.review-table th {
+  background: var(--surface-alt);
+  color: var(--ink-secondary);
+  font-size: var(--text-12);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.review-table td:has(.review-cell) {
+  min-width: 190px;
+}
+
+.review-no {
+  width: 40px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-people {
+  min-width: 120px;
+}
+
+.review-title {
+  min-width: 240px;
+}
+
+.review-title > * {
+  display: block;
+}
+
+.review-title > .lookup-badges {
+  display: flex;
+  margin-top: var(--space-6);
+}
+
+.review-abstract {
+  margin-top: var(--space-6);
+}
+
+.review-abstract summary {
+  color: var(--aqua-ink);
+  font-size: var(--text-12);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.review-abstract p {
+  max-height: 240px;
+  margin: var(--space-6) 0 0;
+  overflow-y: auto;
+  color: var(--ink-secondary);
+  line-height: var(--leading-relaxed);
+}
+
+/* Nama kolom hanya perlu tampil saat tabelnya berubah jadi kartu di layar HP */
+.review-cell > span {
+  display: none;
+}
+
+.review-cell .lib-note {
+  display: block;
+  field-sizing: content;
+  max-height: 320px;
+}
+
+.rule-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: end;
+  gap: var(--space-12);
+}
+
+.rule-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.rule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-12);
+}
+
+.ref-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.ref-item {
+  padding: var(--space-12) 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.ref-text {
+  margin: 0;
+  padding-left: var(--space-24);
+  text-indent: calc(-1 * var(--space-24));
+  font-size: var(--text-14);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
 }
 
 /* Akun */
@@ -3152,6 +3298,39 @@ mark {
   }
   .ac-top {
     flex-direction: column;
+  }
+  /* Tabel penelitian terdahulu jadi kartu, supaya kolomnya tidak perlu digeser */
+  .review-table,
+  .review-table tbody,
+  .review-table tr,
+  .review-table td {
+    display: block;
+    width: 100%;
+  }
+  .review-table thead,
+  .review-table .review-no {
+    display: none;
+  }
+  .review-table tr {
+    padding: var(--space-12);
+    margin-bottom: var(--space-12);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-14);
+    background: var(--surface-alt);
+  }
+  .review-table td {
+    padding: var(--space-4) 0;
+    border: none;
+  }
+  .review-cell > span {
+    display: block;
+    margin-bottom: var(--space-4);
+    color: var(--ink-muted);
+    font-size: var(--text-12);
+    font-weight: 600;
+  }
+  .review-people {
+    color: var(--ink-secondary);
   }
   .ac-bottom-actions {
     width: 100%;

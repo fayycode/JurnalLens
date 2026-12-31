@@ -1,8 +1,10 @@
+import { cite, citeStyle } from '/citation.js';
 import {
-  account, addFolder, addHistory, changePassword, deleteAccount, deleteFolder, library, onLibrary, openGoogle, removeHistory,
+  account, addFolder, addHistory, changePassword, deleteAccount, deleteFolder, isSameArticle, library, onLibrary, openGoogle, removeHistory,
   removeSaved, renameFolder, requestReset, saveArticle, signIn, signInMethods, signOut, startAccount, syncNow, unsyncedCount, updateSaved,
 } from '/library.js';
 import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } from '/wallet.js';
+import { createWorkspace } from '/workspace.js';
 
 (() => {
   'use strict';
@@ -103,6 +105,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     resultsSection: el('resultsSection'),
     viewFields: el('viewFields'),
     viewJournals: el('viewJournals'),
+    viewWorkspace: el('viewWorkspace'),
     heroEyebrow: el('heroEyebrow'),
     heroHeadline: el('heroHeadline'),
     popularPills: el('popularPills'),
@@ -201,6 +204,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     closeSavedBtn: el('closeSavedBtn'),
     savedList: el('savedList'),
     savedFooter: el('savedFooter'),
+    openWorkspaceBtn: el('openWorkspaceBtn'),
     exportSavedCsvBtn: el('exportSavedCsvBtn'),
     clearSavedBtn: el('clearSavedBtn'),
     compareModal: el('compareModal'),
@@ -522,6 +526,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     results: 'Hasil Artikel',
     fields: 'Bidang Ilmu',
     journals: 'Jurnal Teratas',
+    workspace: 'Ruang Skripsi',
   };
 
   function setNav(nav) {
@@ -546,6 +551,8 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     refs.resultsSection.hidden = !(nav === 'results' || (nav === 'dashboard' && hasSearched));
     refs.viewFields.hidden = !(nav === 'fields' || isStart);
     refs.viewJournals.hidden = !(nav === 'journals' || isStart);
+    refs.viewWorkspace.hidden = nav !== 'workspace';
+    if (nav === 'workspace') workspace.show();
   }
 
   /** Kembali ke keadaan sebelum ada pencarian. */
@@ -602,7 +609,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     renderCards();
   }
 
-  const isCompared = (id) => state.compared.some((a) => a.id === id);
+  const isCompared = (article) => state.compared.some((a) => isSameArticle(a, article));
 
   function updateBadges() {
     refs.navSavedCount.textContent = String(library.saved.length);
@@ -1096,9 +1103,9 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
         return;
       }
       if (refs.openAccessCheck.checked) params.set('openAccess', 'true');
-      if (Number(minCitations) > 0) params.set('minCitations', minCitations);
     }
 
+    if (Number(minCitations) > 0) params.set('minCitations', minCitations);
     if (keyword) params.set('keyword', keyword);
     if (yearFrom) params.set('yearFrom', yearFrom);
     if (yearTo) params.set('yearTo', yearTo);
@@ -1279,7 +1286,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
         const authors = item.authors.length ? item.authors.slice(0, 3).join(', ') + (item.authors.length > 3 ? ` +${item.authors.length - 3}` : '') : 'Penulis tidak tersedia';
         const isOutdated = typeof item.year === 'number' && item.year < state.upToDateMinYear;
         const isFresh = typeof item.year === 'number' && item.year >= CURRENT_YEAR - 1;
-        const isSaved = Boolean(library.find(item.id));
+        const isSaved = Boolean(library.match(item));
         const reasons = [
           ...(item.indexes?.length ? [`Terindeks di ${item.indexes.join(', ')}`] : []),
           ...(item.matchReasons?.length ? item.matchReasons : ['Metadata terindeks']),
@@ -1304,7 +1311,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
               </div>
               <div class="ac-right">
                 <span class="cite-stat">Sitasi: <strong>${typeof item.citations === 'number' ? item.citations.toLocaleString('id-ID') : '—'}</strong></span>
-                <button type="button" class="round-icon-btn${isCompared(item.id) ? ' active' : ''}" data-cmp="${idx}" title="Bandingkan">
+                <button type="button" class="round-icon-btn${isCompared(item) ? ' active' : ''}" data-cmp="${idx}" title="Bandingkan">
                   ${icon('compare')}
                 </button>
                 <button type="button" class="round-icon-btn${isSaved ? ' active' : ''}" data-save="${idx}" title="Simpan">
@@ -1359,202 +1366,15 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     refs.cardsContainer.querySelectorAll('[data-cmp]').forEach((b) =>
       b.addEventListener('click', () => {
         const it = items[Number(b.dataset.cmp)];
-        if (isCompared(it.id)) return setCompared(state.compared.filter((a) => a.id !== it.id));
+        if (isCompared(it)) return setCompared(state.compared.filter((a) => !isSameArticle(a, it)));
         if (state.compared.length >= 4) return showToast('Maksimal 4 artikel.');
         setCompared([...state.compared, it]);
       })
     );
   }
 
-  // Citations
-  function splitPerson(name) {
-    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return { given: '', family: '' };
-    if (parts.length === 1) return { given: '', family: parts[0] };
-    const family = parts.pop();
-    return { given: parts.join(' '), family };
-  }
-
-  function givenInitials(given) {
-    return String(given || '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((w) => w.split('-').filter(Boolean).map((p) => `${p[0].toUpperCase()}.`).join('-'))
-      .join(' ');
-  }
-
-  function endDot(s) {
-    const t = String(s || '').trim();
-    return /[.!?]$/.test(t) ? t : `${t}.`;
-  }
-
-  function apaAuthors(authors) {
-    const list = (authors || []).map((n) => {
-      const { given, family } = splitPerson(n);
-      return given ? `${family}, ${givenInitials(given)}` : family;
-    }).filter(Boolean);
-    if (!list.length) return 'Anonim';
-    if (list.length > 20) return `${list.slice(0, 19).join(', ')}, … ${list[list.length - 1]}`;
-    if (list.length === 1) return list[0];
-    if (list.length === 2) return `${list[0]}, & ${list[1]}`;
-    return `${list.slice(0, -1).join(', ')}, & ${list[list.length - 1]}`;
-  }
-
-  function formatApa(a) {
-    const year = a.year || 'n.d.';
-    const journal = a.journal || '';
-    const vol = a.volume ? `${a.volume}${a.issue ? `(${a.issue})` : ''}` : '';
-    const pages = a.pages ? `, ${a.pages}` : '';
-    const doi = a.doi ? ` https://doi.org/${a.doi}` : safeHref(a.url) ? ` ${a.url}` : '';
-    const source = journal ? `${journal}${vol ? `, ${vol}` : ''}${pages}` : '';
-    return `${apaAuthors(a.authors)} (${year}). ${endDot(a.title)}${source ? ` ${endDot(source)}` : ''}${doi}`.trim();
-  }
-
-  function mlaAuthors(authors) {
-    const list = (authors || []).map(splitPerson).filter((p) => p.family);
-    if (!list.length) return 'Anonim.';
-    const first = list[0].given ? `${list[0].family}, ${list[0].given}` : list[0].family;
-    if (list.length === 1) return `${first}.`;
-    if (list.length === 2) {
-      const second = list[1].given ? `${list[1].given} ${list[1].family}` : list[1].family;
-      return `${first}, and ${second}.`;
-    }
-    return `${first}, et al.`;
-  }
-
-  function formatMla(a) {
-    const vol = a.volume ? `, vol. ${a.volume}` : '';
-    const issue = a.issue ? `, no. ${a.issue}` : '';
-    const year = a.year ? `, ${a.year}` : '';
-    const pages = a.pages ? `, pp. ${a.pages}` : '';
-    const doi = a.doi ? ` https://doi.org/${a.doi}.` : '';
-    return `${mlaAuthors(a.authors)} "${endDot(a.title)}" ${a.journal || 'Journal'}${vol}${issue}${year}${pages}.${doi}`.trim();
-  }
-
-  function chicagoAuthors(authors) {
-    const list = (authors || []).map(splitPerson).filter((p) => p.family);
-    if (!list.length) return 'Anonim.';
-    const format = (p, inverted) => {
-      if (!p.given) return p.family;
-      return inverted ? `${p.family}, ${p.given}` : `${p.given} ${p.family}`;
-    };
-    if (list.length === 1) return `${format(list[0], true)}.`;
-    if (list.length === 2) return `${format(list[0], true)}, and ${format(list[1], false)}.`;
-    return `${list.slice(0, -1).map((p, i) => (i === 0 ? format(p, true) : format(p, false))).join(', ')}, and ${format(list[list.length - 1], false)}.`;
-  }
-
-  function formatChicago(a) {
-    const year = a.year || 'n.d.';
-    const vol = a.volume ? ` ${a.volume}` : '';
-    const issue = a.issue ? `, no. ${a.issue}` : '';
-    const pages = a.pages ? `: ${a.pages}` : '';
-    const doi = a.doi ? ` https://doi.org/${a.doi}.` : '';
-    return `${chicagoAuthors(a.authors)} ${year}. "${endDot(a.title)}" ${a.journal || 'Journal'}${vol}${issue}${pages}.${doi}`.trim();
-  }
-
-  function harvardAuthors(authors) {
-    const list = (authors || []).map((n) => {
-      const { given, family } = splitPerson(n);
-      return given ? `${family}, ${givenInitials(given)}` : family;
-    }).filter(Boolean);
-    if (!list.length) return 'Anonim';
-    if (list.length === 1) return list[0];
-    return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-  }
-
-  function formatHarvard(a) {
-    const year = a.year || 'n.d.';
-    const vol = a.volume ? `, ${a.volume}` : '';
-    const issue = a.issue ? `(${a.issue})` : '';
-    const pages = a.pages ? `, pp. ${a.pages}` : '';
-    const doi = a.doi ? ` doi: ${a.doi}.` : '';
-    return `${harvardAuthors(a.authors)} (${year}) '${String(a.title || '').replace(/[.]+$/, '')}', ${a.journal || 'Journal'}${vol}${issue}${pages}.${doi}`.trim();
-  }
-
-  function ieeeAuthors(authors) {
-    const list = (authors || []).map((n) => {
-      const { given, family } = splitPerson(n);
-      return `${givenInitials(given)} ${family}`.trim();
-    }).filter(Boolean);
-    if (!list.length) return 'Anonim';
-    if (list.length === 1) return list[0];
-    if (list.length === 2) return `${list[0]} and ${list[1]}`;
-    return `${list.slice(0, -1).join(', ')}, and ${list[list.length - 1]}`;
-  }
-
-  function formatIeee(a) {
-    const vol = a.volume ? `, vol. ${a.volume}` : '';
-    const issue = a.issue ? `, no. ${a.issue}` : '';
-    const pages = a.pages ? `, pp. ${a.pages}` : '';
-    const year = a.year ? `, ${a.year}` : '';
-    const doi = a.doi ? `, doi: ${a.doi}` : '';
-    return `${ieeeAuthors(a.authors)}, "${String(a.title || '').replace(/[.]+$/, '')}," ${a.journal || 'Journal'}${vol}${issue}${pages}${year}${doi}.`;
-  }
-
-  function bibtexKey(a, i = 1) {
-    const family = splitPerson(a.authors?.[0] || 'paper').family.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'paper';
-    return `${family}${a.year || 'nd'}${i}`;
-  }
-
-  function formatBibtex(a, i = 1) {
-    const lines = [
-      `@article{${bibtexKey(a, i)},`,
-      `  title = {${a.title || ''}},`,
-      a.authors?.length ? `  author = {${a.authors.join(' and ')}},` : '',
-      a.journal ? `  journal = {${a.journal}},` : '',
-      a.year ? `  year = {${a.year}},` : '',
-      a.volume ? `  volume = {${a.volume}},` : '',
-      a.issue ? `  number = {${a.issue}},` : '',
-      a.pages ? `  pages = {${a.pages}},` : '',
-      a.issn ? `  issn = {${a.issn}},` : '',
-      a.doi ? `  doi = {${a.doi}},` : '',
-      a.doi ? `  url = {https://doi.org/${a.doi}},` : safeHref(a.url) ? `  url = {${a.url}},` : '',
-      retractionOf(a)?.status === 'retracted' ? '  note = {Artikel ini sudah ditarik (retracted)},' : '',
-      '}',
-    ];
-    return lines.filter(Boolean).join('\n');
-  }
-
-  function formatRis(a) {
-    const pages = String(a.pages || '').split(/[-–]/).map((p) => p.trim()).filter(Boolean);
-    const lines = [
-      'TY  - JOUR',
-      `TI  - ${a.title || ''}`,
-      ...(a.authors || []).map((au) => `AU  - ${au}`),
-      a.journal ? `JO  - ${a.journal}` : '',
-      a.year ? `PY  - ${a.year}` : '',
-      a.volume ? `VL  - ${a.volume}` : '',
-      a.issue ? `IS  - ${a.issue}` : '',
-      pages[0] ? `SP  - ${pages[0]}` : '',
-      pages[1] ? `EP  - ${pages[1]}` : '',
-      a.issn ? `SN  - ${a.issn}` : '',
-      a.doi ? `DO  - ${a.doi}` : '',
-      a.doi ? `UR  - https://doi.org/${a.doi}` : safeHref(a.url) ? `UR  - ${a.url}` : '',
-      ...(a.keywords || []).slice(0, 6).map((k) => `KW  - ${k}`),
-      retractionOf(a)?.status === 'retracted' ? 'N1  - Artikel ini sudah ditarik (retracted)' : '',
-      'ER  -',
-    ];
-    return lines.filter(Boolean).join('\n');
-  }
-
-  const CITE_STYLES = [
-    { key: 'apa', label: 'APA 7', ext: 'txt', mime: 'text/plain;charset=utf-8', format: formatApa },
-    { key: 'mla', label: 'MLA 9', ext: 'txt', mime: 'text/plain;charset=utf-8', format: formatMla },
-    { key: 'chicago', label: 'Chicago', ext: 'txt', mime: 'text/plain;charset=utf-8', format: formatChicago },
-    { key: 'harvard', label: 'Harvard', ext: 'txt', mime: 'text/plain;charset=utf-8', format: formatHarvard },
-    { key: 'ieee', label: 'IEEE', ext: 'txt', mime: 'text/plain;charset=utf-8', format: formatIeee },
-    { key: 'bibtex', label: 'BibTeX', ext: 'bib', mime: 'application/x-bibtex;charset=utf-8', format: formatBibtex },
-    { key: 'ris', label: 'RIS', ext: 'ris', mime: 'application/x-research-info-systems;charset=utf-8', format: formatRis },
-  ];
-
-  function citeStyle(key) {
-    return CITE_STYLES.find((s) => s.key === key) || CITE_STYLES[0];
-  }
-
-  function citationFor(a, formatKey = state.citeFormat) {
-    if (!a) return '';
-    return String(citeStyle(formatKey).format(a) || '').trim();
-  }
+  // Sitasi, dibuat di citation.js
+  const citationOf = (a) => cite(a, state.citeFormat, { isRetracted: retractionOf(a)?.status === 'retracted' });
 
   // Overlays
   function closeOverlays() {
@@ -1893,12 +1713,12 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   const folderName = (id) => library.folders.find((f) => f.id === id)?.name || '';
 
   function toggleSaved(a) {
-    const saved = library.find(a.id);
+    const saved = library.match(a);
     if (!saved) {
       saveArticle(a);
       showToast(account.user ? 'Disimpan ke akun Anda. Folder dan catatan bisa diatur di Tersimpan.' : signInMethods.isAvailable ? 'Disimpan di browser ini. Masuk supaya tersimpan di akun Anda.' : 'Disimpan di browser ini.');
-    } else if (!saved.note || window.confirm('Artikel ini punya catatan. Hapus dari Tersimpan beserta catatannya?')) {
-      removeSaved(a.id);
+    } else if (!(saved.note || Object.values(saved.review || {}).some(Boolean)) || window.confirm('Artikel ini punya catatan atau isian di Ruang Skripsi. Hapus dari Tersimpan beserta isinya?')) {
+      removeSaved(saved.id);
       showToast('Dihapus dari Tersimpan.');
     }
   }
@@ -1955,7 +1775,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
 
   function renderDrawerLibrary() {
     const a = state.activeArticle;
-    const saved = a && library.find(a.id);
+    const saved = a && library.match(a);
     refs.drawerLibrary.innerHTML = saved
       ? `${libraryControls(saved)}<button type="button" class="text-link" data-toggle-saved>Hapus dari Tersimpan</button>`
       : '<button type="button" class="btn btn-tonal" data-toggle-saved>Simpan artikel ini</button>';
@@ -1967,8 +1787,8 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   }
 
   function setCitation(box, article) {
-    box.textContent = citationFor(article);
-    box.classList.toggle('is-code', ['bibtex', 'ris'].includes(state.citeFormat));
+    box.textContent = citationOf(article);
+    box.classList.toggle('is-code', Boolean(citeStyle(state.citeFormat).isData));
   }
 
   function renderCiteBox() {
@@ -2077,19 +1897,23 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       .slice(0, 60) || 'sitasi';
   }
 
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
   function downloadCitation(a) {
     if (!a) return;
     const style = citeStyle(state.citeFormat);
-    const url = URL.createObjectURL(new Blob([`${citationFor(a)}\n`], { type: style.mime }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `sitasi-${citationSlug(a)}.${style.ext}`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    download(new Blob([`${citationOf(a)}\n`], { type: style.mime }), `sitasi-${citationSlug(a)}.${style.ext}`);
     showToast(`Sitasi ${style.label} diunduh (.${style.ext}).`);
   }
 
-  async function copyCitation(text, style) {
+  async function copyText(text, message) {
     let ok = false;
     if (navigator.clipboard?.writeText) {
       try {
@@ -2111,7 +1935,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       try { ok = document.execCommand('copy'); } catch { ok = false; }
       ta.remove();
     }
-    showToast(ok ? `Kutipan ${style.label} disalin.` : 'Gagal menyalin — pilih teks kutipan secara manual.');
+    showToast(ok ? message : 'Gagal menyalin. Pilih teksnya, lalu salin secara manual.');
   }
 
   const savedInFolder = () =>
@@ -2521,13 +2345,14 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     if (!refs.savedDrawer.hidden && !isTyping(refs.savedList)) renderSaved();
     if (!refs.detailDrawer.hidden && !isTyping(refs.drawerLibrary)) renderDrawerLibrary();
     if (!refs.historyDrawer.hidden) renderHistory();
+    workspace.render();
   }
 
 
   function openCompareModal() {
     closeOverlays();
     // Data mutu di hasil pencarian bisa lebih baru daripada saat artikel ditambahkan
-    const items = state.compared.map((a) => state.results.find((x) => x.id === a.id) || a);
+    const items = state.compared.map((a) => state.results.find((x) => isSameArticle(x, a)) || a);
     refs.compareBody.innerHTML = items.length
       ? `<table class="compare-table"><tbody>
           <tr><th>Judul</th>${items.map((a) => `<td><strong>${escapeHtml(a.title)}</strong></td>`).join('')}</tr>
@@ -2537,12 +2362,12 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
           <tr><th>Kualitas</th>${items.map((a) => `<td>${qualityBadge(a.verification, false)}</td>`).join('')}</tr>
           <tr><th>Tahun</th>${items.map((a) => `<td>${escapeHtml(a.year || '—')}</td>`).join('')}</tr>
           <tr><th>Sitasi</th>${items.map((a) => `<td>${typeof a.citations === 'number' ? a.citations.toLocaleString('id-ID') : '—'}</td>`).join('')}</tr>
-          <tr><th>Aksi</th>${items.map((a) => `<td><button type="button" class="btn btn-tonal" data-uc="${escapeHtml(a.id)}">Hapus</button></td>`).join('')}</tr>
+          <tr><th>Aksi</th>${items.map((_, i) => `<td><button type="button" class="btn btn-tonal" data-uc="${i}">Hapus</button></td>`).join('')}</tr>
         </tbody></table>`
       : '<div class="loading-box">Klik ikon timbangan pada artikel untuk membandingkan hingga 4 artikel.</div>';
     refs.compareBody.querySelectorAll('[data-uc]').forEach((b) =>
       b.addEventListener('click', () => {
-        setCompared(state.compared.filter((a) => a.id !== b.dataset.uc));
+        setCompared(state.compared.filter((_, i) => i !== Number(b.dataset.uc)));
         openCompareModal();
       })
     );
@@ -2608,22 +2433,26 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
   function exportItems(items, fmt) {
     if (!items.length) return showToast('Tidak ada data untuk diexport.');
     const stamp = new Date().toISOString().slice(0, 10);
-    const dl = (txt, name, mime) => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([txt], { type: mime }));
-      a.download = name;
-      a.click();
-    };
+    const dl = (txt, name, mime) => download(new Blob([txt], { type: mime }), name);
+    const citeAll = (key) => items.map((i, idx) => cite(i, key, { index: idx + 1, isRetracted: retractionOf(i)?.status === 'retracted' })).join('\n\n');
     if (fmt === 'csv') {
       const h = ['Title', 'Authors', 'Journal', 'ISSN', 'Year', 'UpToDate', 'Citations', 'SINTA', 'SINTA_Until', 'Retraction', 'QualityScore', 'QualityTier', 'QualityLabel', 'IndexedIn', 'DOAJ', 'HIndex', 'TwoYrCitedness', 'OpenAccess', 'DOI', 'PDF_URL', 'Abstract', 'Folder', 'Note'];
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const upToDate = (i) => (typeof i.year === 'number' && i.year >= state.upToDateMinYear ? 'Ya' : 'Tidak');
-      dl(`\uFEFF${h.join(',')}\n${items.map((i) => [i.title, i.authors.join('; '), i.journal, i.issn, i.year ?? '', upToDate(i), i.citations ?? '', i.sinta?.rank ?? '', i.sinta?.until ?? '', RETRACTION[retractionOf(i)?.status]?.label ?? '', i.verification?.score ?? '', i.verification?.tier ?? '', i.verification?.label ?? '', (i.indexes || []).join('; '), i.verification?.inDoaj ?? '', i.verification?.stats?.hIndex ?? '', i.verification?.stats?.twoYrCitedness ?? '', i.isOpenAccess, i.doi, i.pdfUrl, i.abstract, folderName(library.find(i.id)?.folderId), library.find(i.id)?.note ?? ''].map(esc).join(',')).join('\n')}`, `jurnallens-${stamp}.csv`, 'text/csv;charset=utf-8');
+      dl(`\uFEFF${h.join(',')}\n${items.map((i) => [i.title, i.authors.join('; '), i.journal, i.issn, i.year ?? '', upToDate(i), i.citations ?? '', i.sinta?.rank ?? '', i.sinta?.until ?? '', RETRACTION[retractionOf(i)?.status]?.label ?? '', i.verification?.score ?? '', i.verification?.tier ?? '', i.verification?.label ?? '', (i.indexes || []).join('; '), i.verification?.inDoaj ?? '', i.verification?.stats?.hIndex ?? '', i.verification?.stats?.twoYrCitedness ?? '', i.isOpenAccess, i.doi, i.pdfUrl, i.abstract, folderName(library.match(i)?.folderId), library.match(i)?.note ?? ''].map(esc).join(',')).join('\n')}`, `jurnallens-${stamp}.csv`, 'text/csv;charset=utf-8');
     } else if (fmt === 'json') dl(JSON.stringify(items, null, 2), `jurnallens-${stamp}.json`, 'application/json');
-    else if (fmt === 'bib') dl(items.map((i, idx) => formatBibtex(i, idx + 1)).join('\n\n'), `jurnallens-${stamp}.bib`, 'application/x-bibtex');
-    else if (fmt === 'ris') dl(items.map((i) => formatRis(i)).join('\n\n'), `jurnallens-${stamp}.ris`, 'application/x-research-info-systems');
+    else if (fmt === 'bib') dl(citeAll('bibtex'), `jurnallens-${stamp}.bib`, 'application/x-bibtex');
+    else if (fmt === 'ris') dl(citeAll('ris'), `jurnallens-${stamp}.ris`, 'application/x-research-info-systems');
     showToast(`Export ${items.length} artikel (.${fmt}) selesai.`);
   }
+
+  const workspace = createWorkspace(refs.viewWorkspace, {
+    escapeHtml, icon, showToast, retractionOf, retractionBadge, sintaBadge, openDetail, copyText, download, exportItems,
+    goSearch() {
+      setNav('dashboard');
+      refs.keywordInput.focus();
+    },
+  });
 
   // Bindings
   refs.topSearchForm.addEventListener('submit', (e) => {
@@ -2691,6 +2520,11 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
       exportItems(state.filtered, b.dataset.export);
     })
   );
+  refs.openWorkspaceBtn.addEventListener('click', () => {
+    closeOverlays();
+    setNav('workspace');
+    workspace.show(state.savedFolder);
+  });
   refs.exportSavedCsvBtn.addEventListener('click', () => exportItems(savedInFolder(), 'csv'));
   refs.clearSavedBtn.addEventListener('click', () => {
     const items = savedInFolder();
@@ -2706,11 +2540,11 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
     })
   );
   refs.copyCiteBtn.addEventListener('click', () => {
-    if (state.activeArticle) copyCitation(citationFor(state.activeArticle), citeStyle(state.citeFormat));
+    if (state.activeArticle) copyText(citationOf(state.activeArticle), `Kutipan ${citeStyle(state.citeFormat).label} disalin.`);
   });
   refs.downloadCiteBtnDrawer.addEventListener('click', () => downloadCitation(state.activeArticle));
   refs.copyModalCiteBtn.addEventListener('click', () => {
-    if (state.citeArticle) copyCitation(citationFor(state.citeArticle), citeStyle(state.citeFormat));
+    if (state.citeArticle) copyText(citationOf(state.citeArticle), `Kutipan ${citeStyle(state.citeFormat).label} disalin.`);
   });
   refs.downloadCiteBtn.addEventListener('click', () => downloadCitation(state.citeArticle));
 
@@ -2867,6 +2701,7 @@ import { buyTokens, confirmTopup, onWallet, refreshWallet, setBalance, wallet } 
 
 
   async function init() {
+    for (const input of [refs.yearMinSlider, refs.yearMaxSlider, refs.yearFromInput, refs.yearToInput]) input.max = String(CURRENT_YEAR);
     const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
     setTheme(savedTheme);
     loadStorage();

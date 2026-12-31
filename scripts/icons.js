@@ -18,6 +18,7 @@ const ICONS = {
   bookmark: 'bookmark-linear',
   'bookmark-filled': 'bookmark-bold',
   history: 'history-linear',
+  workspace: 'notebook-linear',
   settings: 'settings-linear',
   reset: 'restart-linear',
   menu: 'hamburger-menu-linear',

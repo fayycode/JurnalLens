@@ -20,6 +20,10 @@
 - **Paper serupa & daftar referensi** — di detail artikel, lengkap dengan mutu jurnalnya.
 - **Rangkuman AI** — inti, metode, temuan, dan keterbatasan artikel dari PDF atau abstraknya, memakai Claude (opsional, berbayar).
 - **Simpan, folder, & catatan** — kelompokkan artikel tersimpan ke folder, beri catatan, dan bandingkan hingga 4 artikel.
+- **Ruang Skripsi** — olah satu folder artikel tersimpan jadi tiga hal:
+  - *Tabel penelitian terdahulu* dengan kolom pilihan (metode, variabel, hasil, dan lainnya), bisa disalin atau diunduh sebagai Word.
+  - *Syarat kampus*: jumlah artikel, persentase terbitan terbaru, dan jumlah jurnal SINTA sesuai angka yang diisi pengguna. Artikel yang sudah ditarik atau tersimpan ganda tidak dihitung.
+  - *Daftar pustaka* yang sudah urut dalam APA, MLA, Chicago, Harvard, atau IEEE, lengkap dengan kutipan dalam teks, unduhan Word, dan RIS.
 - **Riwayat pencarian** — 50 pencarian terakhir, bisa dijalankan ulang dengan filter yang sama.
 - **Token** — rangkuman AI dibayar dengan token yang diisi lewat QRIS, GoPay, atau ShopeePay (Midtrans).
 - **Akun & sinkronisasi** — masuk dengan Google atau email; koleksi, folder, catatan, dan riwayat sama di semua perangkat yang membuka server ini (opsional).

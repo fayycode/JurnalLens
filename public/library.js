@@ -57,11 +57,27 @@ function load() {
 }
 load();
 
+const titleKeys = new WeakMap();
+function titleKey(item) {
+  if (!titleKeys.has(item)) titleKeys.set(item, String(item.title || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''));
+  return titleKeys.get(item);
+}
+
+/** Artikel yang sama bisa punya ID berbeda, tergantung sumber mana yang menjawab lebih dulu. */
+export function isSameArticle(a, b) {
+  if (a.id === b.id) return true;
+  if (a.doi && b.doi) return a.doi.toLowerCase() === b.doi.toLowerCase();
+  if (a.year && b.year && Math.abs(a.year - b.year) > 1) return false;
+  return titleKey(a).length > 20 && titleKey(a) === titleKey(b);
+}
+
 export const library = {
   get saved() { return items.saved; },
   get folders() { return items.folder; },
   get history() { return items.history; },
   find: (id) => items.saved.find((item) => item.id === id),
+  /** Salinan tersimpan dari artikel ini, walau ID-nya berbeda. */
+  match: (article) => library.find(article.id) || items.saved.find((item) => isSameArticle(item, article)),
 };
 
 const keyOf = (kind, id) => `${kind}\n${id}`;
@@ -99,7 +115,7 @@ function remove(kind, id) {
 }
 
 export function saveArticle(article) {
-  if (library.find(article.id)) return;
+  if (library.match(article)) return;
   put('saved', { ...article, savedAt: Date.now(), folderId: '', note: '' });
   emit('change');
 }
@@ -135,6 +151,14 @@ export function renameFolder(id, name) {
   const folder = items.folder.find((f) => f.id === id);
   if (!clean || !folder) return;
   put('folder', { ...folder, name: clean });
+  emit('change');
+}
+
+/** Pengaturan yang menempel di folder, misalnya syarat kampus di Ruang Skripsi. */
+export function updateFolder(id, changes) {
+  const folder = items.folder.find((f) => f.id === id);
+  if (!folder) return;
+  put('folder', { ...folder, ...changes });
   emit('change');
 }
 
