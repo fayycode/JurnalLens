@@ -240,3 +240,7 @@ Ikon memakai [Solar Icons](https://icon-sets.iconify.design/solar/) oleh 480 Des
 - Saat pencarian dua bahasa aktif, keyword dikirim ke layanan MyMemory.
 - Aplikasi ini untuk keperluan riset dan produktivitas; selalu periksa kembali metadata dan sitasi sebelum digunakan dalam publikasi resmi.
 - Scraping halaman OJS dapat terhalang oleh proteksi anti-bot/CAPTCHA pada sebagian situs.
+
+## Kontributor
+
+- [FayyCode](https://github.com/fayycode), pembuat dan pengelola JurnalLens
